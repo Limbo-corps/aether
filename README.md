@@ -23,7 +23,7 @@
 
 ## Documentation
 
-The full technical reference is available in the [Aether Engine HTML documentation](docs/index.html). It covers the current architecture, build process, platform layer, camera, Vulkan rendering path, buffers, shaders, and development direction.
+Start at the [Aether Engine documentation portal](docs/index.html). The [current technical reference](docs/reference.html) describes the repository implementation, while the [complete step-by-step engine and Vulkan tutorial](docs/tutorial/index.html) preserves the Notion learning guide across individual chapter pages.
 
 ## About
 
