@@ -21,6 +21,10 @@
 
 ---
 
+## Documentation
+
+The full technical reference is available in the [Aether Engine HTML documentation](docs/index.html). It covers the current architecture, build process, platform layer, camera, Vulkan rendering path, buffers, shaders, and development direction.
+
 ## About
 
 **Aether** is an experimental 3D game engine project written in modern C++. It is being developed from first principles, with Vulkan providing low-level graphics access and SDL3 handling the window and platform layer.

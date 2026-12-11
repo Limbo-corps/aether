@@ -1,0 +1,784 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171719">
+  <meta name="description" content="Aether Engine documentation — architecture, build guide, rendering foundations, and API notes for an experimental C++20 and Vulkan 3D engine.">
+  <title>Aether Engine — Documentation</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172334;
+      --muted: #617084;
+      --muted-2: #8290a2;
+      --navy: #101b2b;
+      --navy-2: #17283d;
+      --blue: #2868c7;
+      --blue-2: #dceaff;
+      --cyan: #57c8d7;
+      --line: #dce3ec;
+      --paper: #ffffff;
+      --wash: #f4f7fb;
+      --wash-2: #edf2f8;
+      --green: #167b58;
+      --green-bg: #e7f5ef;
+      --amber: #99620b;
+      --amber-bg: #fff3d9;
+      --shadow: 0 14px 38px rgba(18, 36, 59, .08);
+      --radius: 14px;
+      --sidebar: 272px;
+      --header: 68px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 92px; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font: 15px/1.68 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      text-rendering: optimizeLegibility;
+    }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { color: #174b98; text-decoration: underline; }
+    button, input { font: inherit; }
+    .topbar {
+      height: var(--header);
+      position: fixed; inset: 0 0 auto 0; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 28px;
+      color: #eaf2fb;
+      background: rgba(16, 27, 43, .97);
+      border-bottom: 1px solid rgba(255,255,255,.09);
+      backdrop-filter: blur(14px);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 230px; color: white; }
+    .brand img { width: 34px; height: 34px; object-fit: contain; border-radius: 8px; background: white; }
+    .brand-name { font-weight: 750; letter-spacing: .09em; font-size: 14px; }
+    .brand-sub { color: #95a9c0; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; margin-top: -3px; }
+    .top-links { display: flex; align-items: center; gap: 24px; font-size: 13px; color: #b9c8d9; }
+    .top-links a { color: inherit; }
+    .top-links a:hover { color: white; text-decoration: none; }
+    .version { border: 1px solid #43546a; padding: 4px 9px; border-radius: 999px; color: #d7e6f5; font-size: 11px; letter-spacing: .04em; }
+    .menu-button { display: none; color: white; background: transparent; border: 1px solid #526276; border-radius: 8px; padding: 7px 10px; }
+    .sidebar {
+      position: fixed; top: var(--header); bottom: 0; left: 0; width: var(--sidebar);
+      overflow-y: auto; padding: 28px 20px 36px 24px;
+      background: #f7f9fc; border-right: 1px solid var(--line);
+    }
+    .side-label { color: #8996a7; font-size: 10px; letter-spacing: .16em; font-weight: 750; text-transform: uppercase; margin: 4px 0 13px 10px; }
+    .search { margin: 0 0 24px; position: relative; }
+    .search input { width: 100%; border: 1px solid #d7e0eb; background: white; border-radius: 9px; padding: 10px 12px 10px 34px; outline: none; font-size: 12px; color: var(--ink); }
+    .search input:focus { border-color: #7ca8e9; box-shadow: 0 0 0 3px rgba(40,104,199,.10); }
+    .search span { position: absolute; left: 12px; top: 7px; color: #8695a8; font-size: 16px; }
+    .nav-group { margin-bottom: 24px; }
+    .nav-link { display: flex; align-items: center; min-height: 34px; padding: 6px 10px; border-radius: 7px; color: #506176; font-size: 12px; margin: 2px 0; }
+    .nav-link:hover { background: #eaf0f7; color: #1c4f91; text-decoration: none; }
+    .nav-link.active { color: #1e5eaf; background: #e5efff; font-weight: 700; }
+    .nav-link[hidden] { display: none; }
+    .side-note { border-top: 1px solid var(--line); margin-top: 26px; padding: 16px 10px 0; color: #8491a1; font-size: 11px; }
+    .content-wrap { margin-left: var(--sidebar); padding-top: var(--header); }
+    .doc-layout { max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 830px) 190px; gap: 58px; padding: 52px 54px 90px; }
+    main { min-width: 0; }
+    .toc { position: sticky; top: 104px; align-self: start; padding-top: 8px; }
+    .toc h3 { color: #8b97a6; font-size: 10px; letter-spacing: .15em; text-transform: uppercase; margin: 0 0 14px; }
+    .toc a { display: block; padding: 5px 0 5px 12px; border-left: 1px solid #dce4ee; color: #718095; font-size: 11px; line-height: 1.45; }
+    .toc a:hover { border-color: var(--blue); color: var(--blue); text-decoration: none; }
+    .eyebrow { color: var(--blue); font-size: 11px; font-weight: 800; letter-spacing: .17em; text-transform: uppercase; }
+    h1 { font-size: clamp(42px, 5.3vw, 62px); line-height: 1.04; letter-spacing: -.055em; margin: 13px 0 17px; color: #122238; }
+    .lead { font-size: 19px; color: #53647a; line-height: 1.55; max-width: 720px; margin: 0; }
+    .hero { position: relative; margin: 32px 0 24px; border-radius: 18px; overflow: hidden; color: white; background: radial-gradient(circle at 76% 34%, rgba(75,183,207,.26), transparent 28%), linear-gradient(120deg, #101c2e 0%, #183354 58%, #174d67 100%); min-height: 220px; padding: 30px 34px; display: flex; align-items: center; justify-content: space-between; box-shadow: var(--shadow); }
+    .hero::after { content: ""; position: absolute; width: 380px; height: 380px; border: 1px solid rgba(174,223,237,.13); border-radius: 50%; right: 14px; top: -90px; box-shadow: 0 0 0 34px rgba(174,223,237,.035), 0 0 0 70px rgba(174,223,237,.025); }
+    .hero-copy { position: relative; z-index: 1; max-width: 520px; }
+    .hero-kicker { color: #83d9e3; font-size: 10px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
+    .hero h2 { color: white; font-size: 28px; letter-spacing: -.025em; margin: 9px 0 8px; }
+    .hero p { color: #c6d5e5; font-size: 13px; max-width: 470px; margin: 0; }
+    .hero img { width: 150px; max-height: 160px; object-fit: contain; position: relative; z-index: 2; filter: drop-shadow(0 14px 20px rgba(0,0,0,.25)); margin: 0 25px 0 20px; }
+    .meta-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 0; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: #eef3f8; color: #53657b; font-size: 11px; font-weight: 650; }
+    .pill.current { color: var(--green); background: var(--green-bg); }
+    .pill.planned { color: var(--amber); background: var(--amber-bg); }
+    .notice { margin: 28px 0 36px; border: 1px solid #d6e5f7; border-left: 4px solid var(--blue); background: #f3f8ff; border-radius: 10px; padding: 15px 18px; color: #445a75; font-size: 13px; }
+    .notice strong { color: #1b4d8b; }
+    section { margin-top: 52px; scroll-margin-top: 94px; }
+    section:first-of-type { margin-top: 0; }
+    h2.section-title { font-size: 28px; letter-spacing: -.035em; line-height: 1.2; margin: 0 0 12px; padding-bottom: 14px; border-bottom: 1px solid var(--line); color: #172a42; }
+    h3 { font-size: 18px; letter-spacing: -.02em; margin: 28px 0 9px; color: #20334b; }
+    h4 { font-size: 14px; margin: 22px 0 8px; color: #31455e; }
+    p { margin: 10px 0 14px; }
+    .muted { color: var(--muted); }
+    .small { font-size: 12px; color: var(--muted); }
+    .cards { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; margin: 22px 0; }
+    .card { background: white; border: 1px solid var(--line); border-radius: 12px; padding: 16px; box-shadow: 0 4px 14px rgba(20,40,65,.035); }
+    .card .num { color: #7e91a9; font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+    .card strong { display: block; margin: 6px 0 4px; font-size: 14px; color: #20344c; }
+    .card p { font-size: 12px; line-height: 1.55; margin: 0; color: #69798d; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; margin: 16px 0 22px; }
+    table { width: 100%; border-collapse: collapse; min-width: 520px; font-size: 12px; }
+    th { background: #f3f6fa; color: #5b6c81; text-align: left; font-weight: 750; letter-spacing: .04em; font-size: 10px; text-transform: uppercase; }
+    th, td { padding: 11px 13px; border-bottom: 1px solid #e7ecf2; vertical-align: top; }
+    tr:last-child td { border-bottom: 0; }
+    td { color: #4b5d72; }
+    td:first-child { color: #23374f; font-weight: 650; white-space: nowrap; }
+    code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-size: .9em; background: #eef2f7; color: #284f7e; border-radius: 4px; padding: 2px 5px; }
+    pre { overflow-x: auto; margin: 14px 0 20px; border: 1px solid #263b54; border-radius: 11px; background: #101c2c; color: #d8e6f5; padding: 18px 20px; box-shadow: 0 6px 18px rgba(15,31,49,.09); font: 12px/1.7 "SFMono-Regular", Consolas, "Liberation Mono", monospace; tab-size: 4; }
+    pre code { color: inherit; background: transparent; padding: 0; font-size: inherit; }
+    .comment { color: #7f9baf; }
+    .kw { color: #8ac7ff; }
+    .str { color: #a9d7ae; }
+    .diagram { background: #f5f8fc; border: 1px solid var(--line); border-radius: 13px; padding: 15px; margin: 18px 0 22px; overflow: hidden; }
+    .diagram svg { display: block; width: 100%; height: auto; }
+    .diagram-caption { color: #75849a; font-size: 11px; text-align: center; margin-top: 7px; }
+    .flow-list { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; counter-reset: step; margin: 16px 0 22px; }
+    .flow-step { position: relative; background: #f5f8fc; border: 1px solid var(--line); border-radius: 9px; padding: 12px 10px; font-size: 11px; color: #53647a; }
+    .flow-step b { display: block; color: #233b58; font-size: 12px; margin-bottom: 4px; }
+    .flow-step::before { counter-increment: step; content: "0" counter(step); display: block; color: var(--blue); font-size: 10px; font-weight: 800; margin-bottom: 7px; }
+    .api-list { display: grid; gap: 8px; margin: 16px 0; }
+    .api-row { display: grid; grid-template-columns: 210px 1fr; gap: 14px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 9px; background: white; }
+    .api-row code { align-self: start; justify-self: start; }
+    .api-row span { color: #617186; font-size: 12px; }
+    .callout-dark { background: #15263b; color: #c9d8e8; padding: 18px 20px; border-radius: 11px; margin: 18px 0; font-size: 13px; }
+    .callout-dark strong { color: white; }
+    .status { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+    .status.done { background: var(--green-bg); color: var(--green); }
+    .status.next { background: var(--amber-bg); color: var(--amber); }
+    .source-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .source-links a { display: inline-block; border: 1px solid #dbe4ef; border-radius: 7px; padding: 7px 10px; font-size: 11px; color: #3c5d83; background: #fbfcfe; }
+    .source-links a:hover { border-color: #9bb9e4; text-decoration: none; }
+    .footer { margin-top: 64px; border-top: 1px solid var(--line); padding-top: 24px; color: #8996a6; font-size: 11px; }
+    .back-top { display: inline-block; margin-top: 14px; font-weight: 700; }
+    .no-results { display: none; padding: 10px; color: #8a96a5; font-size: 11px; }
+    @media (max-width: 1180px) { .doc-layout { grid-template-columns: minmax(0,1fr); max-width: 930px; } .toc { display: none; } }
+    @media (max-width: 850px) {
+      :root { --sidebar: 0px; }
+      .topbar { padding: 0 16px; }
+      .top-links { gap: 12px; }
+      .menu-button { display: inline-flex; }
+      .sidebar { width: 285px; transform: translateX(-100%); transition: transform .22s ease; z-index: 19; box-shadow: 12px 0 28px rgba(20,40,65,.12); }
+      body.nav-open .sidebar { transform: translateX(0); }
+      .content-wrap { margin-left: 0; }
+      .doc-layout { padding: 38px 24px 70px; }
+      .top-links .hide-small { display: none; }
+    }
+    @media (max-width: 560px) {
+      .brand { min-width: 0; }
+      .brand-sub { display: none; }
+      .top-links { display: none; }
+      .doc-layout { padding: 32px 17px 56px; }
+      .hero { padding: 24px 22px; min-height: 180px; }
+      .hero img { width: 90px; margin: 0 0 0 8px; }
+      .hero h2 { font-size: 22px; }
+      .cards { grid-template-columns: 1fr; }
+      .flow-list { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .api-row { grid-template-columns: 1fr; gap: 5px; }
+      h2.section-title { font-size: 24px; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition-duration: .01ms !important; } }
+
+
+    /* ---------------------------------------------------------
+       AETHER RED THEME — sharp, technical, and high contrast.
+       Keep all UI surfaces square-cornered; use borders and
+       spacing rather than rounded cards or pill-shaped controls.
+    --------------------------------------------------------- */
+    :root {
+      color-scheme: light;
+      --ink: #1b1a1c;
+      --muted: #696469;
+      --muted-2: #8f898e;
+      --navy: #171719;
+      --navy-2: #282326;
+      --blue: #b5122a;
+      --blue-2: #fbe8eb;
+      --cyan: #ef5668;
+      --line: #ded8da;
+      --paper: #ffffff;
+      --wash: #f8f5f5;
+      --wash-2: #f1ebed;
+      --green: #176b4b;
+      --green-bg: #e8f3ed;
+      --amber: #8a5700;
+      --amber-bg: #fff2d9;
+      --shadow: none;
+      --radius: 0;
+    }
+    *, *::before, *::after { border-radius: 0 !important; }
+    rect[rx] { rx: 0 !important; }
+    .topbar {
+      background: rgba(23, 23, 25, .98);
+      border-top: 3px solid #c51f36;
+      border-bottom-color: #3b3033;
+    }
+    .brand img { background: #fff; }
+    .version { border-color: #6d343e; color: #f2dce0; }
+    .menu-button { border-color: #75404a; }
+    .sidebar { background: #f8f5f5; border-right-color: #ded8da; }
+    .nav-link { border-left: 3px solid transparent; }
+    .nav-link:hover { background: #f2e7e9; color: #8f1025; }
+    .nav-link.active {
+      color: #a30e26;
+      background: #f8e9ec;
+      border-left-color: #b5122a;
+    }
+    .search input:focus { border-color: #bd4255; box-shadow: 0 0 0 2px rgba(181,18,42,.10); }
+    a { color: #ae132b; }
+    a:hover { color: #7d0b1d; }
+    .toc a:hover { border-color: #b5122a; color: #a80f26; }
+    .eyebrow, .hero-kicker { color: #ef6676; }
+    h1 { color: #171719; }
+    .lead { color: #62595e; }
+    .hero {
+      background: linear-gradient(112deg, #21191c 0%, #651625 58%, #a20f2a 100%);
+      border: 1px solid #8e1c30;
+      box-shadow: none;
+    }
+    .hero::after {
+      border-color: rgba(255,220,225,.22);
+      box-shadow: 0 0 0 34px rgba(255,220,225,.045), 0 0 0 70px rgba(255,220,225,.025);
+      transform: rotate(45deg);
+    }
+    .hero-kicker { color: #ff9baa; }
+    .hero h2 { color: #fff; }
+    .pill { background: #f1ecee; color: #554a4e; }
+    .pill.current { color: #176b4b; background: #e8f3ed; }
+    .pill.planned { color: #8a5700; background: #fff2d9; }
+    .notice {
+      border-color: #ebcbd1;
+      border-left-color: #b5122a;
+      background: #fff5f6;
+      color: #5f454b;
+    }
+    .notice strong { color: #8e1025; }
+    h2.section-title { color: #211b1e; border-bottom: 2px solid #b5122a; }
+    h3 { color: #33272b; }
+    h4 { color: #49383e; }
+    .card { border-color: #ded8da; box-shadow: none; border-top: 2px solid #b5122a; }
+    .card .num, .flow-step::before { color: #b5122a; }
+    .card strong { color: #2b2226; }
+    .card p { color: #6b6065; }
+    .table-wrap { border-color: #ded8da; }
+    th { background: #f7edef; color: #76535b; }
+    th, td { border-bottom-color: #e9dfe2; }
+    td { color: #5e5559; }
+    td:first-child { color: #30262a; }
+    code { background: #f7e9ec; color: #8e1025; }
+    pre { background: #191719; border-color: #4b2b32; color: #f2e8eb; box-shadow: none; }
+    .comment { color: #bb8b95; }
+    .kw { color: #ff9cac; }
+    .str { color: #e6c4b3; }
+    .diagram { background: #faf6f7; border-color: #e2d7da; }
+    .diagram-caption { color: #806b71; }
+    .flow-step { background: #faf6f7; border-color: #e1d7da; color: #66565c; }
+    .flow-step b { color: #3c2930; }
+    .api-row { border-color: #e1d7da; }
+    .api-row span { color: #6b6065; }
+    .callout-dark { background: #241b1e; color: #e8dadd; border-left: 3px solid #c51f36; }
+    .callout-dark strong { color: #fff; }
+    .status.done { background: #e8f3ed; color: #176b4b; }
+    .status.next { background: #fff2d9; color: #8a5700; }
+    .source-links a { border-color: #e1d7da; color: #8e1025; background: #fff; }
+    .source-links a:hover { border-color: #b5122a; background: #fff5f6; }
+    .footer { border-top-color: #ded8da; color: #82777c; }
+    .back-top { color: #a80f26; }
+    .side-note { border-top-color: #ded8da; color: #80767b; }
+    .no-results { color: #80767b; }
+    .diagram svg rect { rx: 0; }
+    .diagram svg rect[fill="#163a62"] { fill: #771326; }
+    .diagram svg rect[fill="#245a91"] { fill: #a71930; }
+    .diagram svg rect[fill="#e3edf8"] { fill: #f8e9ec; stroke: #dcb8c0; }
+    .diagram svg text[fill="#244669"] { fill: #781a2a; }
+    .diagram svg text[fill="#5d7088"] { fill: #765b62; }
+    .diagram svg path[stroke="#7c91aa"] { stroke: #a97882; }
+    .diagram svg path[fill="#7c91aa"] { fill: #a97882; }
+    ::selection { color: #fff; background: #a80f26; }
+  </style>
+</head>
+<body id="top">
+  <header class="topbar">
+    <button class="menu-button" id="menuButton" aria-label="Toggle documentation navigation">☰</button>
+    <a class="brand" href="#top" aria-label="Aether documentation home">
+      <img src="../assets/logo.png" alt="Aether logo">
+      <span><span class="brand-name">AETHER</span><br><span class="brand-sub">ENGINE DOCUMENTATION</span></span>
+    </a>
+    <nav class="top-links" aria-label="Project links">
+      <a href="https://github.com/prasangeet/aether">GitHub repository ↗</a>
+      <a href="https://www.vulkan.org/">Vulkan ↗</a>
+      <span class="version">0.1.0 · early development</span>
+    </nav>
+  </header>
+
+  <aside class="sidebar" aria-label="Documentation navigation">
+    <div class="search"><span>⌕</span><input id="navSearch" type="search" placeholder="Filter documentation…" aria-label="Filter documentation navigation"></div>
+    <div class="nav-group">
+      <div class="side-label">Start here</div>
+      <a class="nav-link active" href="#overview">Overview</a>
+      <a class="nav-link" href="#quick-start">Quick start</a>
+      <a class="nav-link" href="#build-options">Build options</a>
+    </div>
+    <div class="nav-group">
+      <div class="side-label">Engine guide</div>
+      <a class="nav-link" href="#architecture">Architecture</a>
+      <a class="nav-link" href="#application-lifecycle">Application lifecycle</a>
+      <a class="nav-link" href="#platform">Platform and window</a>
+      <a class="nav-link" href="#core-services">Core services</a>
+      <a class="nav-link" href="#camera">Camera navigation</a>
+    </div>
+    <div class="nav-group">
+      <div class="side-label">Rendering</div>
+      <a class="nav-link" href="#vulkan-foundation">Vulkan foundation</a>
+      <a class="nav-link" href="#frame-rendering">Frame rendering</a>
+      <a class="nav-link" href="#geometry">Geometry and buffers</a>
+      <a class="nav-link" href="#uniforms">Uniforms and descriptors</a>
+      <a class="nav-link" href="#shaders">Shaders</a>
+      <a class="nav-link" href="#depth">Depth testing</a>
+    </div>
+    <div class="nav-group">
+      <div class="side-label">Reference</div>
+      <a class="nav-link" href="#project-layout">Project layout</a>
+      <a class="nav-link" href="#roadmap">Development direction</a>
+      <a class="nav-link" href="#source-reference">Source reference</a>
+    </div>
+    <div class="no-results" id="noResults">No matching sections.</div>
+    <div class="side-note">Aether is an experimental engine project. This reference describes the repository's current implementation, not a finished engine.</div>
+  </aside>
+
+  <div class="content-wrap">
+    <div class="doc-layout">
+      <main>
+        <div class="eyebrow">Aether / Technical documentation</div>
+        <h1>Aether Engine</h1>
+        <p class="lead">A low-level 3D engine experiment built with modern C++, Vulkan, SDL3, and GLM. This documentation explains the code that exists today, how its pieces connect, and where the project is heading.</p>
+        <div class="meta-row">
+          <span class="pill current">● Current implementation</span>
+          <span class="pill">C++20</span><span class="pill">Vulkan</span><span class="pill">SDL3</span><span class="pill">GLM</span>
+        </div>
+
+        <div class="hero">
+          <div class="hero-copy">
+            <div class="hero-kicker">Build from first principles</div>
+            <h2>Understand the renderer.<br>Shape the engine.</h2>
+            <p>Aether is being developed incrementally: establish the platform and rendering foundations first, then build the higher-level systems on top of them.</p>
+          </div>
+          <img src="../assets/mascot.png" alt="Aether mascot">
+        </div>
+
+        <div class="notice"><strong>Project status — early development.</strong> The current sandbox initializes Vulkan, creates a graphics pipeline, renders indexed geometry with a depth attachment, and supports free-fly camera navigation. Scene editing, model importing, materials, lighting, physics, and scripting are future work unless explicitly marked as implemented below.</div>
+
+        <section id="overview">
+          <h2 class="section-title">01. Overview</h2>
+          <p>Aether is organized as a reusable engine library plus a sandbox executable. The sandbox is a small client application used to exercise the engine; it is not the engine itself.</p>
+          <div class="cards">
+            <div class="card"><div class="num">01 / Platform</div><strong>SDL3 window layer</strong><p>Creates the Vulkan-capable window, processes operating-system events, and reports drawable pixel dimensions.</p></div>
+            <div class="card"><div class="num">02 / Graphics</div><strong>Vulkan renderer foundation</strong><p>Owns device-facing objects, swapchain resources, buffers, shaders, descriptors, and command submission.</p></div>
+            <div class="card"><div class="num">03 / Scene</div><strong>Camera and navigation</strong><p>Provides view and projection matrices plus a controller for the current free-fly navigation scheme.</p></div>
+          </div>
+          <h3>Current capabilities</h3>
+          <div class="table-wrap"><table><thead><tr><th>Capability</th><th>Current state</th><th>Notes</th></tr></thead><tbody>
+            <tr><td>Vulkan initialization</td><td><span class="status done">Implemented</span></td><td>Instance, surface, physical device, queue families, logical device.</td></tr>
+            <tr><td>Swapchain and presentation</td><td><span class="status done">Implemented</span></td><td>Image acquisition, presentation, resize-driven recreation.</td></tr>
+            <tr><td>Dynamic rendering</td><td><span class="status done">Implemented</span></td><td>Color and depth attachments through dynamic rendering commands.</td></tr>
+            <tr><td>Indexed geometry</td><td><span class="status done">Implemented</span></td><td>One quad using a vertex buffer and a 32-bit index buffer.</td></tr>
+            <tr><td>Camera navigation</td><td><span class="status done">Implemented</span></td><td>WASD, Q/E, and right-mouse look.</td></tr>
+            <tr><td>Scene graph / entities</td><td><span class="status next">Planned</span></td><td>Not yet implemented in the current source tree.</td></tr>
+          </tbody></table></div>
+        </section>
+
+        <section id="quick-start">
+          <h2 class="section-title">02. Quick start</h2>
+          <h3>Prerequisites</h3>
+          <p>Build the project with a C++20 compiler and CMake. The current CMake configuration discovers Vulkan, SDL3 (CMake config package), and GLM (CMake config package).</p>
+          <ul>
+            <li>C++20-compatible compiler (GCC or Clang).</li>
+            <li>CMake 3.25 or newer.</li>
+            <li>Ninja build tool (recommended for the documented commands).</li>
+            <li>Vulkan headers and loader, plus a working Vulkan driver.</li>
+            <li>SDL3 and GLM development packages.</li>
+            <li>Vulkan validation layers when validation is enabled.</li>
+          </ul>
+          <h3>Clone and configure</h3>
+          <pre><code>git clone https://github.com/prasangeet/aether.git
+cd aether
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug</code></pre>
+          <h3>Build and run</h3>
+          <pre><code>cmake --build build
+./build/sandbox/AetherSandbox</code></pre>
+          <div class="notice"><strong>Run from the repository root.</strong> The application currently loads compiled shaders through relative paths such as <code>assets/shaders/triangle.vert.spv</code>. Running from another working directory can make those paths fail.</div>
+        </section>
+
+        <section id="build-options">
+          <h2 class="section-title">03. Build configuration</h2>
+          <p>The root CMake file defines two project options. Both default to the sandbox enabled and Vulkan validation enabled.</p>
+          <div class="table-wrap"><table><thead><tr><th>Option</th><th>Default</th><th>Effect</th></tr></thead><tbody>
+            <tr><td><code>AETHER_BUILD_SANDBOX</code></td><td>ON</td><td>Builds the <code>AetherSandbox</code> executable.</td></tr>
+            <tr><td><code>AETHER_ENABLE_VALIDATION</code></td><td>ON</td><td>Adds the <code>AETHER_ENABLE_VALIDATION</code> compile definition to the engine target.</td></tr>
+          </tbody></table></div>
+          <h3>Disable the sandbox</h3>
+          <pre><code>cmake -S . -B build -G Ninja \
+  -DCMAKE_BUILD_TYPE=Debug \
+  -DAETHER_BUILD_SANDBOX=OFF</code></pre>
+          <h3>Disable validation-layer configuration</h3>
+          <pre><code>cmake -S . -B build -G Ninja \
+  -DCMAKE_BUILD_TYPE=Debug \
+  -DAETHER_ENABLE_VALIDATION=OFF</code></pre>
+          <p class="small">After changing CMake options, reconfigure the build directory before rebuilding.</p>
+        </section>
+
+        <section id="architecture">
+          <h2 class="section-title">04. Architecture at a glance</h2>
+          <p>The current design is intentionally small. <code>Application</code> coordinates initialization and the frame loop. <code>Window</code> wraps SDL3 windowing and event processing. The renderer is currently implemented through Vulkan-specific resource wrappers. The <code>Camera</code> describes view/projection state, while <code>CameraController</code> translates input into camera movement.</p>
+          <div class="diagram">
+            <svg viewBox="0 0 760 340" role="img" aria-label="Aether current architecture diagram">
+              <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="#7c91aa" stroke-width="1.2"/></marker></defs>
+              <rect x="270" y="12" width="220" height="48" rx="9" fill="#163a62"/><text x="380" y="41" fill="#fff" text-anchor="middle" font-size="14" font-weight="700">Sandbox / main.cpp</text>
+              <path d="M380 60 V86" stroke="#7c91aa" stroke-width="1.6" marker-end="url(#arrow)"/>
+              <rect x="270" y="91" width="220" height="52" rx="9" fill="#245a91"/><text x="380" y="113" fill="#fff" text-anchor="middle" font-size="14" font-weight="700">Application</text><text x="380" y="130" fill="#dceaff" text-anchor="middle" font-size="10">lifecycle · frame loop · coordination</text>
+              <path d="M270 117 H145 V165" stroke="#7c91aa" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/><path d="M380 143 V165" stroke="#7c91aa" stroke-width="1.5" marker-end="url(#arrow)"/><path d="M490 117 H615 V165" stroke="#7c91aa" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+              <rect x="45" y="170" width="200" height="66" rx="8" fill="#e3edf8" stroke="#bfd0e4"/><text x="145" y="193" text-anchor="middle" fill="#244669" font-size="13" font-weight="700">Platform / Window</text><text x="145" y="211" text-anchor="middle" fill="#5d7088" font-size="10">SDL3 window · events · resize</text>
+              <rect x="280" y="170" width="200" height="66" rx="8" fill="#e3edf8" stroke="#bfd0e4"/><text x="380" y="193" text-anchor="middle" fill="#244669" font-size="13" font-weight="700">Scene / Camera</text><text x="380" y="211" text-anchor="middle" fill="#5d7088" font-size="10">view · projection · navigation</text>
+              <rect x="515" y="170" width="200" height="66" rx="8" fill="#e3edf8" stroke="#bfd0e4"/><text x="615" y="193" text-anchor="middle" fill="#244669" font-size="13" font-weight="700">Core services</text><text x="615" y="211" text-anchor="middle" fill="#5d7088" font-size="10">time · input state</text>
+              <path d="M145 236 V270 H380 V286" fill="none" stroke="#7c91aa" stroke-width="1.5" marker-end="url(#arrow)"/><path d="M380 236 V286" stroke="#7c91aa" stroke-width="1.5" marker-end="url(#arrow)"/><path d="M615 236 V270 H380" fill="none" stroke="#7c91aa" stroke-width="1.5"/>
+              <rect x="220" y="291" width="320" height="42" rx="8" fill="#163a62"/><text x="380" y="317" fill="#fff" text-anchor="middle" font-size="13" font-weight="700">Vulkan rendering layer → presented frame</text>
+            </svg>
+            <div class="diagram-caption">Conceptual map of the existing application and rendering responsibilities.</div>
+          </div>
+          <h3>Design boundaries</h3>
+          <div class="table-wrap"><table><thead><tr><th>Area</th><th>Responsibility today</th></tr></thead><tbody>
+            <tr><td>Sandbox</td><td>Creates an <code>Application</code> and calls <code>Run()</code>.</td></tr>
+            <tr><td>Core</td><td>Owns application coordination and frame timing; an input utility is present.</td></tr>
+            <tr><td>Platform</td><td>Owns the SDL3 window, polls events, and reports resize/close state.</td></tr>
+            <tr><td>Scene</td><td>Provides camera state and the camera navigation controller.</td></tr>
+            <tr><td>Renderer/Vulkan</td><td>Wraps Vulkan handles and manages GPU resources and draw submission.</td></tr>
+            <tr><td>Assets</td><td>Contains GLSL shader sources and compiled SPIR-V binaries, plus project branding.</td></tr>
+          </tbody></table></div>
+        </section>
+
+        <section id="application-lifecycle">
+          <h2 class="section-title">05. Application lifecycle</h2>
+          <p>The sandbox entry point is deliberately minimal. The engine's <code>Application</code> object coordinates the runtime.</p>
+          <pre><code>#include &lt;Aether/Core/Application.hpp&gt;
+
+int main() {
+    Aether::Application app;
+    app.Run();
+    return 0;
+}</code></pre>
+          <h3>Initialization sequence</h3>
+          <div class="flow-list">
+            <div class="flow-step"><b>Create window</b>SDL video initialization and Vulkan-capable window.</div>
+            <div class="flow-step"><b>Connect Vulkan</b>Instance, surface, physical device, queue families.</div>
+            <div class="flow-step"><b>Create device</b>Logical device and queues.</div>
+            <div class="flow-step"><b>Prepare resources</b>Buffers, descriptors, shaders, swapchain and depth.</div>
+          </div>
+          <h3>Main loop</h3>
+          <p>At a high level, each loop iteration updates frame timing, processes window events, updates camera navigation, handles framebuffer resize, and draws/presents a frame.</p>
+          <pre><code><span class="kw">while</span> (m_Running &amp;&amp; !m_Window-&gt;ShouldClose()) {
+    <span class="kw">const float</span> deltaTime = Time::Update();
+
+    m_Window-&gt;PollEvents();
+    m_CameraController.Update(m_Camera, *m_Window, deltaTime);
+
+    <span class="comment">// Handle swapchain-dependent resize work.</span>
+    <span class="comment">// Record, submit, and present the next frame.</span>
+    DrawFrame();
+}</code></pre>
+          <p class="small">The snippet is schematic: the real loop includes resize checks and error handling around frame rendering.</p>
+          <h3>Shutdown</h3>
+          <p>GPU work is asynchronous. Before application-owned Vulkan resources are released, the application waits for the logical device to become idle. Resource wrappers own individual Vulkan handles; their member declaration order is arranged with dependency-aware destruction in mind.</p>
+        </section>
+
+        <section id="platform">
+          <h2 class="section-title">06. Platform layer: Window</h2>
+          <p><code>Aether::Window</code> wraps the SDL3 window lifecycle and event queue. It creates the native window using <code>SDL_WINDOW_VULKAN</code>, exposes the native handle for Vulkan surface creation, and provides drawable pixel dimensions for swapchain sizing.</p>
+          <div class="api-list">
+            <div class="api-row"><code>GetNativeWindow()</code><span>Returns the underlying <code>SDL_Window*</code> used to create the Vulkan surface.</span></div>
+            <div class="api-row"><code>GetSizeInPixels(w, h)</code><span>Returns drawable dimensions in physical pixels; useful on high-DPI displays.</span></div>
+            <div class="api-row"><code>PollEvents()</code><span>Drains pending SDL events and updates close/resize state.</span></div>
+            <div class="api-row"><code>ConsumeFramebufferResized()</code><span>Returns and clears the resize notification.</span></div>
+            <div class="api-row"><code>ShouldClose()</code><span>Signals a quit request or invalid window.</span></div>
+          </div>
+          <div class="notice"><strong>Current implementation note.</strong> Window still exposes keyboard and mouse convenience methods used by <code>CameraController</code>. A separate static <code>Input</code> utility exists in Core, but the controller has not yet been migrated to it. This boundary is a known refactoring opportunity, not a completed separation.</div>
+        </section>
+
+        <section id="core-services">
+          <h2 class="section-title">07. Core services: Time and Input</h2>
+          <h3>Time</h3>
+          <p><code>Aether::Time</code> wraps SDL's high-resolution performance counter. <code>Initialize()</code> captures an initial timestamp, <code>Update()</code> calculates the elapsed seconds since the previous frame, and <code>GetDeltaTime()</code> exposes the latest value.</p>
+          <pre><code>Time::Initialize();
+
+<span class="kw">while</span> (running) {
+    <span class="kw">const float</span> deltaTime = Time::Update();
+    <span class="comment">// Pass deltaTime to time-dependent updates.</span>
+}</code></pre>
+          <h3>Input</h3>
+          <p><code>Aether::Input</code> is a static wrapper around SDL keyboard and mouse state, relative mouse motion, and relative mouse mode. It currently coexists with the input convenience methods on <code>Window</code>; the codebase has not yet consolidated callers onto <code>Input</code>.</p>
+          <p class="small">Input state should be queried after the event pump has run for the current frame.</p>
+        </section>
+
+        <section id="camera">
+          <h2 class="section-title">08. Camera navigation</h2>
+          <p><code>Camera</code> stores position, yaw, pitch, up direction, perspective parameters, movement speed, and mouse sensitivity. It produces a view matrix using <code>glm::lookAt</code> and a perspective projection using <code>glm::perspective</code>. The projection's Y axis is flipped for the current Vulkan viewport convention.</p>
+          <p><code>CameraController</code> receives a camera, the current window, and frame delta time. It handles the currently implemented free-fly controls.</p>
+          <div class="table-wrap"><table><thead><tr><th>Input</th><th>Action</th></tr></thead><tbody>
+            <tr><td>W / S</td><td>Move forward / backward.</td></tr>
+            <tr><td>A / D</td><td>Strafe left / right.</td></tr>
+            <tr><td>E / Q</td><td>Move up / down.</td></tr>
+            <tr><td>Hold RMB + mouse</td><td>Rotate the camera using relative mouse movement.</td></tr>
+          </tbody></table></div>
+          <h3>Camera interface</h3>
+          <div class="api-list">
+            <div class="api-row"><code>GetViewMatrix()</code><span>World-space to camera-space transformation.</span></div>
+            <div class="api-row"><code>GetProjectionMatrix()</code><span>Camera-space to clip-space perspective transformation.</span></div>
+            <div class="api-row"><code>GetForwardDirection()</code><span>Calculates a normalized forward vector from yaw and pitch.</span></div>
+            <div class="api-row"><code>ProcessMouseMovement(x, y)</code><span>Updates yaw and pitch while clamping pitch to avoid vertical flipping.</span></div>
+            <div class="api-row"><code>ProcessKeyboard(direction, dt)</code><span>Moves the camera by movement speed multiplied by frame delta time.</span></div>
+          </div>
+          <p class="small">The current navigation is a basic free-fly camera. Orbit, focus selection, pan, scroll-speed adjustment, and editor-style navigation are not implemented.</p>
+        </section>
+
+        <section id="vulkan-foundation">
+          <h2 class="section-title">09. Vulkan foundation</h2>
+          <p>The renderer is currently Vulkan-specific. Small wrapper classes encapsulate Vulkan handles and their creation/destruction routines. The application owns the renderer resources and coordinates their dependencies.</p>
+          <h3>Initialization dependencies</h3>
+          <div class="flow-list">
+            <div class="flow-step"><b>Instance</b>Establishes the Vulkan application connection.</div>
+            <div class="flow-step"><b>Surface</b>Connects Vulkan to the SDL window for presentation.</div>
+            <div class="flow-step"><b>Physical device</b>Selects a GPU and inspects capabilities.</div>
+            <div class="flow-step"><b>Logical device</b>Creates queues and device-level access.</div>
+          </div>
+          <p>The swapchain is then created for the selected surface. Image views and rendering resources are built against its images and extent. Command pools, command buffers, and synchronization objects support frame recording and submission.</p>
+          <h3>Renderer wrappers present in the project</h3>
+          <div class="table-wrap"><table><thead><tr><th>Wrapper</th><th>Purpose</th></tr></thead><tbody>
+            <tr><td>VulkanInstance</td><td>Owns the Vulkan instance.</td></tr>
+            <tr><td>VulkanSurface</td><td>Owns the window presentation surface.</td></tr>
+            <tr><td>VulkanPhysicalDevice</td><td>Selects the physical device.</td></tr>
+            <tr><td>VulkanQueueFamilies</td><td>Finds graphics, compute, transfer, and present family indices.</td></tr>
+            <tr><td>VulkanDevice</td><td>Owns the logical device and retrieves queues.</td></tr>
+            <tr><td>VulkanSwapchain / VulkanImageViews</td><td>Manage swapchain and image-view resources.</td></tr>
+            <tr><td>VulkanCommandPool / VulkanCommandBuffers</td><td>Allocate and manage command recording resources.</td></tr>
+            <tr><td>VulkanSyncObjects</td><td>Manage the fences and semaphores used by frame submission.</td></tr>
+            <tr><td>VulkanShader / VulkanGraphicsPipeline</td><td>Load SPIR-V modules and create the graphics pipeline.</td></tr>
+            <tr><td>VulkanBuffer / VulkanImage</td><td>Manage buffer and image resources with their memory.</td></tr>
+            <tr><td>VulkanDescriptorSetLayout / VulkanDescriptorPool / VulkanPipelineLayout</td><td>Describe and allocate shader resource bindings.</td></tr>
+          </tbody></table></div>
+        </section>
+
+        <section id="frame-rendering">
+          <h2 class="section-title">10. What happens during a rendered frame?</h2>
+          <p><code>DrawFrame()</code> performs the acquire–record–submit–present cycle. The current synchronization configuration uses one frame in flight and tracks the fence associated with each swapchain image.</p>
+          <div class="flow-list">
+            <div class="flow-step"><b>Wait</b>Wait for the current frame fence and any prior use of the acquired image.</div>
+            <div class="flow-step"><b>Acquire</b>Ask the swapchain for an available image.</div>
+            <div class="flow-step"><b>Record</b>Reset and record commands, transitions, attachments, pipeline bindings, and draw.</div>
+            <div class="flow-step"><b>Submit / present</b>Submit work to the graphics queue, then present the image.</div>
+          </div>
+          <h3>Dynamic rendering sequence</h3>
+          <p>The command buffer transitions the acquired color image to color-attachment layout and the depth image to depth-attachment layout before beginning dynamic rendering. It configures color and depth attachments, begins rendering, binds the graphics pipeline and descriptor set, binds vertex/index buffers, sets viewport and scissor, issues an indexed draw, ends rendering, and transitions the color image to presentation layout.</p>
+          <pre><code>vkCmdBeginRendering(commandBuffer, &amp;renderingInfo);
+
+vkCmdBindPipeline(commandBuffer,
+    VK_PIPELINE_BIND_POINT_GRAPHICS,
+    m_GraphicsPipeline.GetHandle());
+
+vkCmdBindDescriptorSets(commandBuffer,
+    VK_PIPELINE_BIND_POINT_GRAPHICS,
+    m_PipelineLayout.GetHandle(), 0, 1,
+    &amp;m_DescriptorSet, 0, nullptr);
+
+vkCmdBindVertexBuffers(commandBuffer, 0, 1,
+    &amp;vertexBuffer, &amp;vertexOffset);
+vkCmdBindIndexBuffer(commandBuffer,
+    m_IndexBuffer.GetHandle(), 0, VK_INDEX_TYPE_UINT32);
+
+vkCmdDrawIndexed(commandBuffer, 6, 1, 0, 0, 0);
+
+vkCmdEndRendering(commandBuffer);</code></pre>
+          <div class="notice"><strong>Synchronization detail.</strong> The current design waits for GPU work before updating the shared uniform buffer and uses a single frame-in-flight slot alongside one shared depth image. This is a deliberately simple configuration while the renderer is being developed.</div>
+        </section>
+
+        <section id="geometry">
+          <h2 class="section-title">11. Geometry and buffers</h2>
+          <p>The current sandbox defines four vertices. Each vertex stores a 3D position and an RGB color. Six 32-bit indices form two triangles that make a quad.</p>
+          <pre><code><span class="kw">const</span> Vertex vertices[] = {
+    { -0.5f, -0.5f, 0.0f, 1.0f, 0.0f, 0.0f },
+    {  0.5f, -0.5f, 0.0f, 0.0f, 1.0f, 0.0f },
+    {  0.5f,  0.5f, 0.0f, 0.0f, 0.0f, 1.0f },
+    { -0.5f,  0.5f, 0.0f, 1.0f, 1.0f, 0.0f }
+};
+
+<span class="kw">const uint32_t</span> indices[] = {
+    0, 1, 2,
+    2, 3, 0
+};</code></pre>
+          <p><code>VulkanBuffer</code> is a generic wrapper. It creates a <code>VkBuffer</code>, queries memory requirements, selects a compatible memory type, allocates and binds <code>VkDeviceMemory</code>, and provides <code>CopyData()</code> for CPU uploads. The current vertex and index buffers use host-visible, host-coherent memory for simplicity.</p>
+          <div class="callout-dark"><strong>Resource distinction.</strong> A <code>VkBuffer</code> describes a buffer resource; <code>VkDeviceMemory</code> is an allocation; <code>vkBindBufferMemory</code> connects the two. A buffer handle is not itself a memory allocation.</div>
+          <p class="small">A staging-buffer path and device-local geometry storage are future optimizations, not part of the current upload path.</p>
+        </section>
+
+        <section id="uniforms">
+          <h2 class="section-title">12. Uniform buffers and descriptors</h2>
+          <p>The current <code>UniformBufferObject</code> contains three matrices:</p>
+          <div class="table-wrap"><table><thead><tr><th>Matrix</th><th>Transformation</th></tr></thead><tbody>
+            <tr><td>Model</td><td>Object/local space to world space.</td></tr>
+            <tr><td>View</td><td>World space to camera space.</td></tr>
+            <tr><td>Projection</td><td>Camera space to clip space.</td></tr>
+          </tbody></table></div>
+          <p>The uniform buffer is exposed to the vertex shader through descriptor set 0, binding 0. The descriptor set layout defines a uniform-buffer binding visible to the vertex shader. The application allocates a descriptor set and updates it with the uniform buffer handle and range.</p>
+          <pre><code>gl_Position = ubo.projection
+            * ubo.view
+            * ubo.model
+            * vec4(inPosition, 1.0);</code></pre>
+          <p>The model matrix is initialized from the current transform; view and projection matrices are refreshed from the camera before each frame's commands are recorded.</p>
+        </section>
+
+        <section id="shaders">
+          <h2 class="section-title">13. Shader workflow</h2>
+          <p>The sandbox loads compiled SPIR-V files from <code>assets/shaders/</code>. The GLSL source files are kept alongside those binaries.</p>
+          <div class="table-wrap"><table><thead><tr><th>File</th><th>Role</th></tr></thead><tbody>
+            <tr><td><code>triangle.vert</code></td><td>Reads position and color vertex attributes, applies model/view/projection transforms, and passes color to the fragment stage.</td></tr>
+            <tr><td><code>triangle.frag</code></td><td>Writes the interpolated RGB color with alpha set to 1.0.</td></tr>
+            <tr><td><code>triangle.vert.spv</code></td><td>Compiled vertex shader loaded by the application.</td></tr>
+            <tr><td><code>triangle.frag.spv</code></td><td>Compiled fragment shader loaded by the application.</td></tr>
+          </tbody></table></div>
+          <h3>Compile the shaders</h3>
+          <p>With <code>glslc</code> available from the Vulkan SDK:</p>
+          <pre><code>glslc assets/shaders/triangle.vert \
+  -o assets/shaders/triangle.vert.spv
+
+glslc assets/shaders/triangle.frag \
+  -o assets/shaders/triangle.frag.spv</code></pre>
+          <div class="notice"><strong>Keep source and binary in sync.</strong> Editing a GLSL source file does not automatically regenerate its SPIR-V binary in the current CMake setup. Recompile the shader before running the sandbox.</div>
+        </section>
+
+        <section id="depth">
+          <h2 class="section-title">14. Depth testing</h2>
+          <p>The current renderer creates a depth image using <code>VK_FORMAT_D32_SFLOAT</code> after checking that the physical device supports it as an optimal-tiling depth/stencil attachment. The image is transitioned to <code>VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL</code> before dynamic rendering begins.</p>
+          <p>The depth attachment is cleared to 1.0 for the frame. The graphics pipeline has depth testing and depth writes enabled, with a less-than comparison. This implements standard depth-buffer visibility for opaque geometry: fragments closer to the camera can pass the depth test over fragments farther away.</p>
+          <p class="small">This is conventional Z-buffer depth testing. It is not ambient occlusion, ray tracing, or shadow mapping.</p>
+        </section>
+
+        <section id="project-layout">
+          <h2 class="section-title">15. Repository layout</h2>
+          <pre><code>aether/
+├── assets/
+│   └── shaders/             # GLSL sources and SPIR-V binaries
+├── engine/
+│   ├── include/Aether/
+│   │   ├── Core/            # Application, Input, Time
+│   │   ├── Math/            # Math helpers and Transform
+│   │   ├── Platform/        # SDL3 Window wrapper
+│   │   ├── Renderer/        # UBO, Vertex, Vulkan wrappers
+│   │   └── Scene/           # Camera and CameraController
+│   ├── src/
+│   │   ├── Core/
+│   │   ├── Platform/
+│   │   ├── Renderer/Vulkan/
+│   │   └── Scene/
+│   └── CMakeLists.txt
+├── sandbox/
+│   ├── src/main.cpp
+│   └── CMakeLists.txt
+├── CMakeLists.txt
+└── README.md</code></pre>
+          <p>The engine is built as a static library called <code>AetherEngine</code>. The sandbox executable links against that library.</p>
+        </section>
+
+        <section id="roadmap">
+          <h2 class="section-title">16. Development direction</h2>
+          <p>The roadmap below records areas being considered for future development. These are not claims about existing functionality.</p>
+          <div class="table-wrap"><table><thead><tr><th>Area</th><th>Direction</th><th>Status</th></tr></thead><tbody>
+            <tr><td>Core architecture</td><td>Continue separating application coordination, input, timing, and subsystem responsibilities.</td><td><span class="status next">In progress</span></td></tr>
+            <tr><td>Rendering resources</td><td>Mesh/model loading, textures, materials, and reusable render-facing abstractions.</td><td><span class="status next">Planned</span></td></tr>
+            <tr><td>Scene representation</td><td>Scene/entity/component and transform hierarchy.</td><td><span class="status next">Planned</span></td></tr>
+            <tr><td>Editor</td><td>Viewport, selection, hierarchy, inspector, and manipulation tools.</td><td><span class="status next">Planned</span></td></tr>
+            <tr><td>Lighting</td><td>Lighting models and shadowing.</td><td><span class="status next">Planned</span></td></tr>
+            <tr><td>Runtime systems</td><td>Physics, animation, audio, and native C++ game-facing APIs.</td><td><span class="status next">Long-term</span></td></tr>
+          </tbody></table></div>
+        </section>
+
+        <section id="source-reference">
+          <h2 class="section-title">17. Source reference</h2>
+          <p>Use the source tree as the implementation authority. This page is an explanatory guide; interfaces and implementation details can change as Aether evolves.</p>
+          <div class="source-links">
+            <a href="https://github.com/prasangeet/aether">Repository ↗</a>
+            <a href="https://github.com/prasangeet/aether/tree/main/engine/include/Aether">Public headers ↗</a>
+            <a href="https://github.com/prasangeet/aether/tree/main/engine/src">Engine sources ↗</a>
+            <a href="https://github.com/prasangeet/aether/tree/main/assets/shaders">Shaders ↗</a>
+            <a href="https://github.com/prasangeet/aether/tree/main/sandbox">Sandbox ↗</a>
+          </div>
+          <h3>Useful implementation files</h3>
+          <div class="api-list">
+            <div class="api-row"><a href="https://github.com/prasangeet/aether/blob/main/engine/src/Core/Application.cpp"><code>Application.cpp</code></a><span>Initialization, frame loop, drawing, and swapchain recreation.</span></div>
+            <div class="api-row"><a href="https://github.com/prasangeet/aether/blob/main/engine/include/Aether/Platform/Window.hpp"><code>Window.hpp</code></a><span>SDL3 window interface and event-related state.</span></div>
+            <div class="api-row"><a href="https://github.com/prasangeet/aether/blob/main/engine/include/Aether/Scene/Camera.hpp"><code>Camera.hpp</code></a><span>Camera parameters, matrices, and movement primitives.</span></div>
+            <div class="api-row"><a href="https://github.com/prasangeet/aether/blob/main/engine/src/Scene/CameraController.cpp"><code>CameraController.cpp</code></a><span>Current free-fly navigation behaviour.</span></div>
+            <div class="api-row"><a href="https://github.com/prasangeet/aether/blob/main/engine/src/Core/Time.cpp"><code>Time.cpp</code></a><span>High-resolution frame timing.</span></div>
+            <div class="api-row"><a href="https://github.com/prasangeet/aether/blob/main/engine/src/Core/Input.cpp"><code>Input.cpp</code></a><span>SDL keyboard and mouse state wrapper.</span></div>
+            <div class="api-row"><a href="https://github.com/prasangeet/aether/blob/main/engine/src/Renderer/Vulkan/VulkanBuffer.cpp"><code>VulkanBuffer.cpp</code></a><span>Vulkan buffer allocation, binding, upload, and destruction.</span></div>
+          </div>
+        </section>
+
+        <div class="footer">
+          <strong>Aether Engine Documentation</strong><br>
+          An evolving technical reference for the current repository implementation.<br>
+          <a class="back-top" href="#top">Back to top ↑</a>
+        </div>
+      </main>
+      <aside class="toc" aria-label="On this page">
+        <h3>On this page</h3>
+        <a href="#overview">Overview</a>
+        <a href="#quick-start">Quick start</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#application-lifecycle">Application lifecycle</a>
+        <a href="#vulkan-foundation">Vulkan foundation</a>
+        <a href="#frame-rendering">Frame rendering</a>
+        <a href="#geometry">Geometry and buffers</a>
+        <a href="#uniforms">Uniforms and descriptors</a>
+        <a href="#shaders">Shaders</a>
+        <a href="#depth">Depth testing</a>
+        <a href="#roadmap">Development direction</a>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const search = document.getElementById('navSearch');
+    const links = [...document.querySelectorAll('.sidebar .nav-link')];
+    const noResults = document.getElementById('noResults');
+    search.addEventListener('input', () => {
+      const q = search.value.trim().toLowerCase();
+      let shown = 0;
+      links.forEach(link => {
+        const match = link.textContent.toLowerCase().includes(q);
+        link.hidden = !match;
+        if (match) shown++;
+      });
+      noResults.style.display = shown ? 'none' : 'block';
+      document.querySelectorAll('.nav-group').forEach(group => {
+        const visible = [...group.querySelectorAll('.nav-link')].some(a => !a.hidden);
+        group.style.display = visible ? '' : 'none';
+      });
+    });
+    document.getElementById('menuButton').addEventListener('click', () => {
+      document.body.classList.toggle('nav-open');
+    });
+    links.forEach(link => link.addEventListener('click', () => {
+      links.forEach(item => item.classList.remove('active'));
+      link.classList.add('active');
+      document.body.classList.remove('nav-open');
+    }));
+    const sections = [...document.querySelectorAll('main section[id]')];
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          const current = document.querySelector('.sidebar .nav-link[href="#' + entry.target.id + '"]');
+          if (current) {
+            links.forEach(item => item.classList.remove('active'));
+            current.classList.add('active');
+          }
+        }
+      });
+    }, { rootMargin: '-20% 0px -68% 0px' });
+    sections.forEach(section => observer.observe(section));
+  </script>
+</body>
+</html>
