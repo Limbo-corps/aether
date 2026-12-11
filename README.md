@@ -1,11 +1,6 @@
 <!--
   Aether — an experimental 3D game engine built with C++20 and Vulkan.
 -->
-
-<p align="center">
-  <img src="assets/logo.png" alt="Aether logo" width="128">
-</p>
-
 <h1 align="center">Aether</h1>
 
 <p align="center">
