@@ -2,7 +2,6 @@
 # Aether Engine Library
 
 add_library(AetherEngine STATIC
-    src/Core/Engine.cpp
     src/Core/Application.cpp
     src/Platform/Window.cpp
     src/Renderer/Vulkan/VulkanInstance.cpp
@@ -23,6 +22,7 @@ add_library(AetherEngine STATIC
     src/Renderer/Vulkan/VulkanDescriptorPool.cpp
     src/Renderer/Vulkan/VulkanImage.cpp
     src/Scene/CameraController.cpp
+    src/Scene/Scene.cpp
     src/Core/Time.cpp
     src/Core/Input.cpp
 )
@@ -41,6 +41,7 @@ target_link_libraries(AetherEngine
         Vulkan::Vulkan
         SDL3::SDL3
         glm::glm
+        EnTT::EnTT
 )
 
 target_compile_features(AetherEngine PUBLIC cxx_std_20)
@@ -55,7 +56,7 @@ endif()
 # Configure GLM to use Vulkan's clip-space depth convention.
 #
 # OpenGL: depth range [-1, 1]
-# Vulkan: depth range [ 0, 1]
+# Vulkan: depth range [0, 1]
 #
 # PUBLIC ensures the same convention is used by every
 # target consuming AetherEngine's public headers.
@@ -63,3 +64,4 @@ target_compile_definitions(AetherEngine
     PUBLIC
         GLM_FORCE_DEPTH_ZERO_TO_ONE
 )
+

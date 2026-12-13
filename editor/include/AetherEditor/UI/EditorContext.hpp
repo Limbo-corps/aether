@@ -1,0 +1,32 @@
+#pragma once
+
+#include <Aether/Scene/Camera.hpp>
+#include <glm/vec2.hpp>
+#include <imgui.h>
+
+namespace Aether {
+
+// Holds state shared between editor panels.
+//
+// Panels receive the same context instance, allowing them to
+// communicate through shared editor state without directly
+// depending on or referencing one another.
+struct EditorContext {
+  // Camera used to navigate the scene displayed in the editor.
+  Camera editorCamera;
+
+  // Available scene viewport dimensions, measured in pixels.
+  // Scene rendering will use these dimensions when creating
+  // or resizing its offscreen rendering target.
+  glm::vec2 sceneViewportSize{0.0f};
+
+  // ImGui texture identifier for the offscreen Scene View image.
+  ImTextureID sceneTexture{};
+
+  // These flags distinguish input intended for the scene viewport
+  // from input intended for other editor panels.
+  bool sceneViewportFocused = false;
+  bool sceneViewportHovered = false;
+};
+
+} // namespace Aether

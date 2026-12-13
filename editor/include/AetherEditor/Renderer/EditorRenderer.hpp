@@ -1,0 +1,136 @@
+
+#pragma once
+
+#include <Aether/Platform/Window.hpp>
+#include <imgui.h>
+
+#include <Aether/Renderer/Vulkan/VulkanCommandBuffers.hpp>
+#include <Aether/Renderer/Vulkan/VulkanCommandPool.hpp>
+#include <Aether/Renderer/Vulkan/VulkanDevice.hpp>
+#include <Aether/Renderer/Vulkan/VulkanImage.hpp>
+#include <Aether/Renderer/Vulkan/VulkanImageViews.hpp>
+#include <Aether/Renderer/Vulkan/VulkanInstance.hpp>
+#include <Aether/Renderer/Vulkan/VulkanPhysicalDevice.hpp>
+#include <Aether/Renderer/Vulkan/VulkanQueueFamilies.hpp>
+#include <Aether/Renderer/Vulkan/VulkanSurface.hpp>
+#include <Aether/Renderer/Vulkan/VulkanSwapchain.hpp>
+#include <Aether/Renderer/Vulkan/VulkanSyncObjects.hpp>
+
+#include <vulkan/vulkan.h>
+
+#include <cstdint>
+#include <vector>
+
+struct ImDrawData;
+
+namespace Aether {
+
+class EditorRenderer {
+public:
+  EditorRenderer() = default;
+  ~EditorRenderer() = default;
+
+  EditorRenderer(const EditorRenderer &) = delete;
+  EditorRenderer &operator=(const EditorRenderer &) = delete;
+
+  // Initializes the Vulkan rendering infrastructure for the editor.
+  bool Initialize(Window &window);
+
+  // Prepares the ImGui Vulkan backend for a new frame.
+  bool BeginFrame(Window &window);
+
+  // Recreates swapchain resources after a window resize.
+  bool RecreateSwapchain(Window &window);
+
+  // Records and submits scene and editor rendering commands.
+  void DrawFrame(ImDrawData *drawData);
+
+  // Waits for pending GPU work and releases renderer resources.
+  void Shutdown();
+
+  // Returns the ImGui descriptor used to display the scene image.
+  ImTextureID GetSceneTexture() const { return (ImTextureID)m_SceneTexture; }
+
+private:
+  // Creates the Vulkan instance, surface, device, and queues.
+  bool InitializeVulkan(Window &window);
+
+  // Creates swapchain-dependent rendering resources.
+  bool CreateSwapchainResources(uint32_t width, uint32_t height);
+
+  // Destroys swapchain-dependent resources.
+  void DestroySwapchainResources();
+
+  // Initializes the Dear ImGui Vulkan backend.
+  bool InitializeImGuiVulkan();
+
+  // Creates and destroys the offscreen resources used by Scene View.
+  bool CreateSceneRenderTarget(uint32_t width, uint32_t height);
+  void DestroySceneRenderTarget();
+
+private:
+  // ----------------------------------------------------------
+  // VULKAN CORE
+  // ----------------------------------------------------------
+
+  VulkanInstance m_Instance;
+  VulkanSurface m_Surface;
+  VulkanPhysicalDevice m_PhysicalDevice;
+  VulkanQueueFamilies m_QueueFamilies;
+  VulkanDevice m_Device;
+
+  // ----------------------------------------------------------
+  // SWAPCHAIN AND PRESENTATION
+  // ----------------------------------------------------------
+
+  VulkanSwapchain m_Swapchain;
+  VulkanImageViews m_ImageViews;
+
+  // ----------------------------------------------------------
+  // COMMAND SUBMISSION AND SYNCHRONIZATION
+  // ----------------------------------------------------------
+
+  VulkanCommandPool m_CommandPool;
+  VulkanCommandBuffers m_CommandBuffers;
+  VulkanSyncObjects m_SyncObjects;
+
+  // Tracks which fence currently owns each swapchain image.
+  std::vector<VkFence> m_ImagesInFlight;
+
+  // Current frame slot.
+  uint32_t m_CurrentFrame = 0;
+
+  static constexpr uint32_t MAX_FRAMES_IN_FLIGHT = 2;
+
+  // ----------------------------------------------------------
+  // SCENE VIEW RENDER TARGET
+  // ----------------------------------------------------------
+
+  // Offscreen color and depth images used to render the scene.
+  VulkanImage m_SceneColorImage;
+  VulkanImage m_SceneDepthImage;
+
+  // Current layouts of the scene images.
+  // These are updated whenever an image layout transition is recorded.
+  VkImageLayout m_SceneColorLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+  VkImageLayout m_SceneDepthLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+
+  // ImGui descriptor used to sample the scene color image.
+  VkDescriptorSet m_SceneTexture = VK_NULL_HANDLE;
+
+  // Dimensions of the offscreen scene render target.
+  VkExtent2D m_SceneExtent{1280, 720};
+
+  // Fence associated with the most recent submission that used
+  // the shared scene render target.
+  VkFence m_SceneImageInFlight = VK_NULL_HANDLE;
+
+  // ----------------------------------------------------------
+  // RENDERER STATE
+  // ----------------------------------------------------------
+
+  bool m_SwapchainRecreationPending = false;
+  bool m_Initialized = false;
+};
+
+} // namespace Aether

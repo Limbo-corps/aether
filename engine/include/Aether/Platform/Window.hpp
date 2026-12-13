@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_video.h>
 
+#include <functional>
 #include <string>
 
 namespace Aether {
@@ -55,6 +56,12 @@ public:
   // ------------------------------------------------------------
   // EVENT HANDLING
   // ------------------------------------------------------------
+
+  // Optional callback invoked for every SDL event.
+  //
+  // The editor uses this to forward events to Dear ImGui.
+  // Other applications, such as the sandbox, can leave it unset.
+  void SetEventCallback(std::function<void(const SDL_Event &)> callback);
 
   // Processes pending SDL events.
   //
@@ -106,6 +113,10 @@ private:
 
   // Tracks whether the drawable pixel dimensions have changed.
   bool m_FramebufferResized = false;
+
+  // Optional event listener.
+  // Empty when no external subsystem needs SDL events.
+  std::function<void(const SDL_Event &)> m_EventCallback;
 };
 
 } // namespace Aether
