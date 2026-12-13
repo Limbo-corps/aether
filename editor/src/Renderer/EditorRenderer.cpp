@@ -1,5 +1,11 @@
 
-#include "Aether/Platform/Window.hpp"
+#include <Aether/Platform/Window.hpp>
+#include <Aether/Renderer/Vulkan/VulkanGraphicsPipeline.hpp>
+#include <Aether/Renderer/Vulkan/VulkanPipelineLayout.hpp>
+#include <Aether/Renderer/Vulkan/VulkanShader.hpp>
+#include <Aether/Scene/Components/IDComponent.hpp>
+#include <Aether/Scene/Components/MeshComponent.hpp>
+#include <Aether/Scene/Entity.hpp>
 #include <AetherEditor/Renderer/EditorRenderer.hpp>
 
 #include <cstdint>
@@ -10,6 +16,15 @@
 #include <iostream>
 #include <sys/types.h>
 #include <vulkan/vulkan_core.h>
+
+#include <glm/glm.hpp>
+
+namespace {
+struct alignas(16) CameraData {
+  glm::mat4 viewProjection;
+  glm::mat4 model;
+};
+} // namespace
 
 namespace Aether {
 
@@ -23,6 +38,62 @@ bool EditorRenderer::Initialize(Window &window) {
   // Step 1: Initialize the Vulkan core resources.
   if (!InitializeVulkan(window)) {
     std::cerr << "[EditorRenderer] Vulkan initialization failed.\n";
+    return false;
+  }
+
+  VkDescriptorSetLayoutBinding cameraBinding{};
+
+  cameraBinding.binding = 0;
+  cameraBinding.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+  cameraBinding.descriptorCount = 1;
+  cameraBinding.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+  cameraBinding.pImmutableSamplers = nullptr;
+
+  // Create a descriptor set layout
+  if (!m_SceneDescriptorSetLayout.Create(m_Device.GetHandle(),
+                                         {cameraBinding})) {
+    std::cerr
+        << "[EditorRenderer] Failed to create scene descriptor set layout.\n";
+    return false;
+  }
+
+  // Create a descriptor pool for camera uniform buffers.
+  // This pool can allocate up to 100 descriptor sets.
+  if (!m_SceneDescriptorPool.Create(
+          m_Device.GetHandle(),
+          100,  // Maximum number of descriptor sets.
+          100)) // Number of uniform buffer descriptors.
+  {
+    std::cerr << "[EditorRenderer] Failed to create scene descriptor pool.\n";
+    return false;
+  }
+
+  // Create pipeline layout using the camera descriptor set layout.
+  if (!m_ScenePipelineLayout.Create(m_Device.GetHandle(),
+                                    {m_SceneDescriptorSetLayout.GetHandle()})) {
+    std::cerr << "[EditorRenderer] Failed to create scene pipeline layout.\n";
+    return false;
+  }
+
+  // Load the compiled vertex shader.
+  if (!m_SceneVertexShader.Load(m_Device.GetHandle(),
+                                "assets/shaders/cube.vert.spv")) {
+    std::cerr << "[EditorRenderer] Failed to load scene vertex shader.\n";
+    return false;
+  }
+
+  // Load the compiled fragment shader.
+  if (!m_SceneFragmentShader.Load(m_Device.GetHandle(),
+                                  "assets/shaders/cube.frag.spv")) {
+    std::cerr << "[EditorRenderer] Failed to load scene fragment shader.\n";
+    return false;
+  }
+
+  if (!m_ScenePipeline.Create(
+          m_Device.GetHandle(), m_ScenePipelineLayout.GetHandle(),
+          m_SceneVertexShader.GetHandle(), m_SceneFragmentShader.GetHandle(),
+          VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_D32_SFLOAT)) {
+    std::cerr << "[EditorRenderer] Failed to create scene graphics pipeline.\n";
     return false;
   }
 
@@ -293,6 +364,9 @@ void EditorRenderer::DrawFrame(ImDrawData *drawData) {
       return;
     }
   }
+
+  // Upload any scene meshes that haven't been uploaded yet.
+  UpdateMeshCache();
 
   const VkFence frameFence = m_SyncObjects.GetInFlightFence(m_CurrentFrame);
 
@@ -790,6 +864,51 @@ void EditorRenderer::DestroySceneRenderTarget() {
   m_SceneDepthLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 
   std::cout << "[EditorRenderer] Scene render target destroyed.\n";
+}
+
+void EditorRenderer::UpdateMeshCache() {
+  if (m_Scene == nullptr) {
+    return;
+  }
+
+  // Visit every entity in the active scene.
+  for (const Entity &entity : m_Scene->GetEntities()) {
+    if (!entity.IsValid()) {
+      continue;
+    }
+
+    // Only entities with both components can provide a mesh.
+    if (!entity.HasComponent<IDComponent>() ||
+        !entity.HasComponent<MeshComponent>()) {
+      continue;
+    }
+
+    const auto &id = entity.GetComponent<IDComponent>();
+    const auto &meshComponent = entity.GetComponent<MeshComponent>();
+
+    if (!meshComponent.mesh || !meshComponent.mesh->IsValid()) {
+      continue;
+    }
+
+    // Skip meshes that already have been uploaded.
+    if (m_MeshCache.contains(id.id)) {
+      continue;
+    }
+
+    // Create a GPU mesh and update it's vertex and index data.
+    auto [it, inserted] = m_MeshCache.try_emplace(id.id);
+
+    if (!inserted) {
+      continue;
+    }
+
+    if (!it->second.Create(m_PhysicalDevice.GetHandle(), m_Device.GetHandle(),
+                           *meshComponent.mesh)) {
+      std::cerr << "[EditorRenderer] Failed to upload mesh for entity ID: "
+                << id.id << '\n';
+      m_MeshCache.erase(it);
+    }
+  }
 }
 
 } // namespace Aether

@@ -1,8 +1,11 @@
 #pragma once
 
+#include <Aether/Renderer/PrimitiveGenerator.hpp>
+#include <Aether/Scene/Components/MeshComponent.hpp>
 #include <Aether/Scene/Entity.hpp>
 #include <cstddef>
 #include <string>
+#include <vector>
 namespace Aether {
 
 class Scene {
@@ -26,6 +29,13 @@ public:
   // Returns the number of living entities in the scene.
   // Returns the number of living entities in this scene.
   std::size_t GetEntityCount() const { return m_EntityCount; }
+
+  Entity CreatePrimitive(PrimitiveType type,
+                         const PrimitiveParameters &parameters = {},
+                         const std::string &name = "Primitive");
+
+  // Returns handles to all currently living entities in this Scene.
+  std::vector<Entity> GetEntities();
 
 private:
   entt::registry m_Registry;

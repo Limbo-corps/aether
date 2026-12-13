@@ -45,6 +45,11 @@ bool EditorApplication::Initialize() {
     return false;
   }
 
+  // Give the editor UI access to the application-owned scene.
+  m_EditorUI.SetScene(&m_Scene);
+
+  m_EditorRenderer.SetScene(&m_Scene);
+
   // Initialize the editor UI.
   if (!m_EditorUI.Initialize(*m_Window)) {
     std::cerr << "[Aether Editor] Failed to initialize EditorUI.\n";

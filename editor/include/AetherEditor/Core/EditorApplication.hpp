@@ -31,6 +31,8 @@ private:
 private:
   // The editor owns its own window
   std::optional<Window> m_Window;
+  // The editor owns the active scene and its entities.
+  Scene m_Scene;
 
   // Manages the Dear ImGui context and SDL3 platform backend.
   EditorUI m_EditorUI;

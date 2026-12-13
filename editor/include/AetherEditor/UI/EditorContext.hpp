@@ -1,10 +1,13 @@
 #pragma once
 
 #include <Aether/Scene/Camera.hpp>
+#include <Aether/Scene/Entity.hpp>
 #include <glm/vec2.hpp>
 #include <imgui.h>
 
 namespace Aether {
+
+class Scene;
 
 // Holds state shared between editor panels.
 //
@@ -14,6 +17,10 @@ namespace Aether {
 struct EditorContext {
   // Camera used to navigate the scene displayed in the editor.
   Camera editorCamera;
+
+  Scene *scene = nullptr;
+  // Entity currently selected in the Hierarchy or Scene View.
+  Entity selectedEntity;
 
   // Available scene viewport dimensions, measured in pixels.
   // Scene rendering will use these dimensions when creating

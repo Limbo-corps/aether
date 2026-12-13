@@ -21,6 +21,8 @@ add_library(AetherEngine STATIC
     src/Renderer/Vulkan/VulkanDescriptorSetLayout.cpp
     src/Renderer/Vulkan/VulkanDescriptorPool.cpp
     src/Renderer/Vulkan/VulkanImage.cpp
+    src/Renderer/Vulkan/VulkanMesh.cpp
+    src/Renderer/PrimitiveGenerator.cpp
     src/Scene/CameraController.cpp
     src/Scene/Scene.cpp
     src/Core/Time.cpp
@@ -47,7 +49,7 @@ target_link_libraries(AetherEngine
 target_compile_features(AetherEngine PUBLIC cxx_std_20)
 
 if(AETHER_ENABLE_VALIDATION)
-    target_compile_definitions(AetherEngine
+  target_compile_definitions(AetherEngine
         PUBLIC
             AETHER_ENABLE_VALIDATION
     )
@@ -64,4 +66,3 @@ target_compile_definitions(AetherEngine
     PUBLIC
         GLM_FORCE_DEPTH_ZERO_TO_ONE
 )
-

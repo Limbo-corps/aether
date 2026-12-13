@@ -4,17 +4,31 @@
 #include <Aether/Platform/Window.hpp>
 #include <imgui.h>
 
+#include <Aether/Renderer/Vulkan/VulkanBuffer.hpp>
 #include <Aether/Renderer/Vulkan/VulkanCommandBuffers.hpp>
 #include <Aether/Renderer/Vulkan/VulkanCommandPool.hpp>
+#include <Aether/Renderer/Vulkan/VulkanDescriptorPool.hpp>
+#include <Aether/Renderer/Vulkan/VulkanDescriptorSetLayout.hpp>
 #include <Aether/Renderer/Vulkan/VulkanDevice.hpp>
+#include <Aether/Renderer/Vulkan/VulkanGraphicsPipeline.hpp>
 #include <Aether/Renderer/Vulkan/VulkanImage.hpp>
 #include <Aether/Renderer/Vulkan/VulkanImageViews.hpp>
 #include <Aether/Renderer/Vulkan/VulkanInstance.hpp>
+#include <Aether/Renderer/Vulkan/VulkanMesh.hpp>
 #include <Aether/Renderer/Vulkan/VulkanPhysicalDevice.hpp>
+#include <Aether/Renderer/Vulkan/VulkanPipelineLayout.hpp>
 #include <Aether/Renderer/Vulkan/VulkanQueueFamilies.hpp>
+#include <Aether/Renderer/Vulkan/VulkanShader.hpp>
 #include <Aether/Renderer/Vulkan/VulkanSurface.hpp>
 #include <Aether/Renderer/Vulkan/VulkanSwapchain.hpp>
 #include <Aether/Renderer/Vulkan/VulkanSyncObjects.hpp>
+#include <Aether/Scene/Components/IDComponent.hpp>
+#include <Aether/Scene/Components/MeshComponent.hpp>
+#include <Aether/Scene/Scene.hpp>
+
+#include <unordered_map>
+
+#include <Aether/Scene/Scene.hpp>
 
 #include <vulkan/vulkan.h>
 
@@ -51,6 +65,9 @@ public:
   // Returns the ImGui descriptor used to display the scene image.
   ImTextureID GetSceneTexture() const { return (ImTextureID)m_SceneTexture; }
 
+  // Sets the scene whose entities will be rendered.
+  void SetScene(Scene *scene) { m_Scene = scene; }
+
 private:
   // Creates the Vulkan instance, surface, device, and queues.
   bool InitializeVulkan(Window &window);
@@ -67,6 +84,7 @@ private:
   // Creates and destroys the offscreen resources used by Scene View.
   bool CreateSceneRenderTarget(uint32_t width, uint32_t height);
   void DestroySceneRenderTarget();
+  void UpdateMeshCache();
 
 private:
   // ----------------------------------------------------------
@@ -100,6 +118,12 @@ private:
   // Current frame slot.
   uint32_t m_CurrentFrame = 0;
 
+  // GPU meshes uploaded for entities in the active scene.
+  // The entity's stable ID is used as the cache key.
+  std::unordered_map<uint64_t, VulkanMesh> m_MeshCache;
+  std::unordered_map<uint64_t, VulkanBuffer> m_UniformBufferCache;
+  std::unordered_map<uint64_t, VkDescriptorSet> m_DescriptorSetCache;
+
   static constexpr uint32_t MAX_FRAMES_IN_FLIGHT = 2;
 
   // ----------------------------------------------------------
@@ -124,6 +148,8 @@ private:
   // Fence associated with the most recent submission that used
   // the shared scene render target.
   VkFence m_SceneImageInFlight = VK_NULL_HANDLE;
+  // Scene currently being rendered.
+  Scene *m_Scene = nullptr;
 
   // ----------------------------------------------------------
   // RENDERER STATE
@@ -131,6 +157,19 @@ private:
 
   bool m_SwapchainRecreationPending = false;
   bool m_Initialized = false;
+
+  // ----------------------------------------------------------
+  // SCENE GRAPHICS PIPELINE
+  // ----------------------------------------------------------
+
+  VulkanShader m_SceneVertexShader;
+  VulkanShader m_SceneFragmentShader;
+
+  VulkanPipelineLayout m_ScenePipelineLayout;
+  VulkanGraphicsPipeline m_ScenePipeline;
+
+  VulkanDescriptorSetLayout m_SceneDescriptorSetLayout;
+  VulkanDescriptorPool m_SceneDescriptorPool;
 };
 
 } // namespace Aether

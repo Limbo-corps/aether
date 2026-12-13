@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Aether/Platform/Window.hpp>
+#include <Aether/Scene/Scene.hpp>
 
 #include <AetherEditor/UI/EditorContext.hpp>
 #include <AetherEditor/UI/EditorPanelManager.hpp>
@@ -24,6 +25,8 @@ public:
   void SetSceneTexture(ImTextureID texture) {
     m_Context.sceneTexture = texture;
   }
+
+  void SetScene(Scene *scene) { m_Context.scene = scene; }
 
   // Begin a new ImGui frame.
   void BeginFrame();
