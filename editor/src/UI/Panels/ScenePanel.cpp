@@ -26,8 +26,6 @@ void ScenePanel::OnImGuiRender(EditorContext &context) {
       operation = 2;
   }
 
-  ImGuizmo::BeginFrame();
-
   // Gizmo toolbar
   ImGui::Text("Transform:");
   ImGui::SameLine();
@@ -79,6 +77,11 @@ void ScenePanel::OnImGuiRender(EditorContext &context) {
 
   glm::mat4 view = context.editorCamera.GetViewMatrix();
   glm::mat4 projection = context.editorCamera.GetProjectionMatrix();
+
+  // ImGuizmo expects the conventional Y orientation.
+  // Undo the Vulkan projection's vertical flip for gizmo calculations.
+  projection[1][1] *= -1.0f;
+
   glm::mat4 model = transform.GetModelMatrix();
 
   ImGuizmo::OPERATION gizmoOperation = ImGuizmo::TRANSLATE;
