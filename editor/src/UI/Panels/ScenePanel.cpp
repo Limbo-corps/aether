@@ -1,22 +1,119 @@
+#include <Aether/Scene/Components/TransformComponent.hpp>
 #include <AetherEditor/UI/Panels/ScenePanel.hpp>
+#include <imgui_internal.h>
 
 #include <imgui.h>
+
+#include <ImGuizmo.h>
+
+#include <glm/gtc/type_ptr.hpp>
 
 namespace Aether {
 
 void ScenePanel::OnImGuiRender(EditorContext &context) {
+  static int operation = 0; // 0: Translate, 1: Rotate, 2: Scale
+  static bool localMode = false;
+
+  // Keyboard shortcuts are active only while the Scene View is focused.
+  if (context.sceneViewportFocused && !ImGuizmo::IsUsing()) {
+    if (ImGui::IsKeyPressed(ImGuiKey_W))
+      operation = 0;
+
+    if (ImGui::IsKeyPressed(ImGuiKey_E))
+      operation = 1;
+
+    if (ImGui::IsKeyPressed(ImGuiKey_R))
+      operation = 2;
+  }
+
+  ImGuizmo::BeginFrame();
+
+  // Gizmo toolbar
+  ImGui::Text("Transform:");
+  ImGui::SameLine();
+
+  if (ImGui::RadioButton("Translate (W)", operation == 0))
+    operation = 0;
+
+  ImGui::SameLine();
+  if (ImGui::RadioButton("Rotate (E)", operation == 1))
+    operation = 1;
+
+  ImGui::SameLine();
+  if (ImGui::RadioButton("Scale (R)", operation == 2))
+    operation = 2;
+
+  ImGui::SameLine();
+  ImGui::SeparatorEx(ImGuiSeparatorFlags_Vertical);
+  ImGui::SameLine();
+
+  ImGui::Checkbox("Local", &localMode);
 
   const ImVec2 availableSize = ImGui::GetContentRegionAvail();
 
   context.sceneViewportSize = glm::vec2(availableSize.x, availableSize.y);
-
   context.sceneViewportFocused = ImGui::IsWindowFocused();
   context.sceneViewportHovered = ImGui::IsWindowHovered();
 
-  if (context.sceneTexture != ImTextureID{}) {
-    ImGui::Image(ImTextureRef{context.sceneTexture}, availableSize);
-  } else {
+  if (context.sceneTexture == ImTextureID{}) {
     ImGui::TextDisabled("Scene render target unavailable.");
+    return;
+  }
+
+  const ImVec2 imageMin = ImGui::GetCursorScreenPos();
+
+  ImGui::Image(ImTextureRef{context.sceneTexture}, availableSize);
+
+  // Draw gizmo over the Scene View image.
+  if (!context.selectedEntity.IsValid() ||
+      !context.selectedEntity.HasComponent<TransformComponent>() ||
+      availableSize.x <= 0.0f || availableSize.y <= 0.0f) {
+    return;
+  }
+
+  ImGuizmo::SetDrawlist();
+  ImGuizmo::SetRect(imageMin.x, imageMin.y, availableSize.x, availableSize.y);
+
+  auto &transform =
+      context.selectedEntity.GetComponent<TransformComponent>().transform;
+
+  glm::mat4 view = context.editorCamera.GetViewMatrix();
+  glm::mat4 projection = context.editorCamera.GetProjectionMatrix();
+  glm::mat4 model = transform.GetModelMatrix();
+
+  ImGuizmo::OPERATION gizmoOperation = ImGuizmo::TRANSLATE;
+
+  switch (operation) {
+  case 1:
+    gizmoOperation = ImGuizmo::ROTATE;
+    break;
+  case 2:
+    gizmoOperation = ImGuizmo::SCALE;
+    break;
+  default:
+    gizmoOperation = ImGuizmo::TRANSLATE;
+    break;
+  }
+
+  const ImGuizmo::MODE gizmoMode =
+      localMode ? ImGuizmo::LOCAL : ImGuizmo::WORLD;
+
+  if (ImGuizmo::Manipulate(glm::value_ptr(view), glm::value_ptr(projection),
+                           gizmoOperation, gizmoMode, glm::value_ptr(model))) {
+
+    float translation[3];
+    float rotationDegrees[3];
+    float scale[3];
+
+    ImGuizmo::DecomposeMatrixToComponents(glm::value_ptr(model), translation,
+                                          rotationDegrees, scale);
+
+    transform.position = {translation[0], translation[1], translation[2]};
+
+    transform.rotation = glm::radians(
+        glm::vec3(rotationDegrees[0], rotationDegrees[1], rotationDegrees[2]));
+
+    transform.scale = {scale[0], scale[1], scale[2]};
   }
 }
 

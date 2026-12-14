@@ -8,3 +8,6 @@
 [submodule "editor/third_party/IconFontCppHeaders"]
 	path = editor/third_party/IconFontCppHeaders
 	url = https://github.com/juliettef/IconFontCppHeaders.git
+[submodule "editor/third_party/ImGuizmo"]
+	path = editor/third_party/ImGuizmo
+	url = https://github.com/CedricGuillemet/ImGuizmo.git

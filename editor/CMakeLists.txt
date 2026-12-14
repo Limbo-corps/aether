@@ -68,6 +68,27 @@ target_link_libraries(AetherEditor
     PRIVATE
         AetherEngine
         AetherImGui
+        AetherImGuizmo
 )
 
 target_compile_features(AetherEditor PRIVATE cxx_std_20)
+
+# ============================================================
+# ImGuizmo
+# ============================================================
+
+add_library(AetherImGuizmo STATIC
+    third_party/ImGuizmo/src/ImGuizmo.cpp
+)
+
+target_include_directories(AetherImGuizmo
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/ImGuizmo/src
+)
+
+target_link_libraries(AetherImGuizmo
+    PUBLIC
+        AetherImGui
+)
+
+target_compile_features(AetherImGuizmo PUBLIC cxx_std_20)

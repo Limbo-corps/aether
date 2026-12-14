@@ -1,5 +1,6 @@
 #include <AetherEditor/Core/EditorApplication.hpp>
 
+#include <ImGuizmo.h>
 #include <imgui.h>
 #include <iostream>
 namespace Aether {
@@ -127,9 +128,10 @@ void EditorApplication::Update() {
   // --------------------------------------------------------
 
   EditorContext &context = m_EditorUI.GetContext();
+  const bool gizmoActive = ImGuizmo::IsOver() || ImGuizmo::IsUsing();
 
   m_CameraController.Update(context.editorCamera, *m_Window, deltaTime,
-                            context.sceneViewportHovered);
+                            context.sceneViewportHovered, gizmoActive);
 
   // Submit the generated draw data to Vulkan.
   m_EditorRenderer.DrawFrame(ImGui::GetDrawData());

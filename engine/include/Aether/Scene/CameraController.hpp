@@ -9,7 +9,7 @@ class CameraController {
 public:
   // Processes camera input only when the Scene View is active.
   void Update(Camera &camera, Window &window, float deltaTime,
-              bool viewportHovered = true);
+              bool viewportHovered = true, bool gizmoActive = false);
 
 private:
   // Tracks whether right mouse button camera-look mode is active.

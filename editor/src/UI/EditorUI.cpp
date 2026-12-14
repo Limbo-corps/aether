@@ -6,6 +6,7 @@
 #include <AetherEditor/UI/Panels/InspectorPanel.hpp>
 #include <AetherEditor/UI/Panels/ScenePanel.hpp>
 #include <IconsFontAwesome6.h>
+#include <ImGuizmo.h>
 
 // Dear ImGui core and internal docking APIs.
 #include <imgui.h>
@@ -213,6 +214,8 @@ void EditorUI::BeginFrame() {
   // Start a new ImGui frame. All widgets and editor panels
   // must be submitted between NewFrame() and Render().
   ImGui::NewFrame();
+
+  ImGuizmo::BeginFrame();
 }
 
 void EditorUI::BuildInterface() {
