@@ -5,6 +5,7 @@
 #include <Aether/Renderer/Vulkan/VulkanShader.hpp>
 #include <Aether/Scene/Components/IDComponent.hpp>
 #include <Aether/Scene/Components/MeshComponent.hpp>
+#include <Aether/Scene/Components/TransformComponent.hpp>
 #include <Aether/Scene/Entity.hpp>
 #include <AetherEditor/Renderer/EditorRenderer.hpp>
 
@@ -120,7 +121,8 @@ bool EditorRenderer::Initialize(Window &window) {
   }
 
   // Step 5: Create the offscreen Scene View render target.
-  if (!CreateSceneRenderTarget(1280, 720)) {
+  if (!CreateSceneRenderTarget(m_RequestedSceneExtent.width,
+                               m_RequestedSceneExtent.height)) {
     std::cerr << "[EditorRenderer] Scene render target creation failed.\n";
     return false;
   }
@@ -141,6 +143,26 @@ void EditorRenderer::Shutdown() {
   // Remove the scene texture descriptor while ImGui's Vulkan
   // backend is still initialized.
   DestroySceneRenderTarget();
+
+  // Destroy descriptor sets and their pool.
+  m_SceneDescriptorPool.Destroy();
+  m_DescriptorSetCache.clear();
+
+  // Release per-entity GPU buffers.
+  m_UniformBufferCache.clear();
+  m_MeshCache.clear();
+
+  // Destroy the graphics pipeline before its dependencies.
+  m_ScenePipeline.Destroy();
+
+  // Destroy the pipeline layout and shader modules.
+  m_ScenePipelineLayout.Destroy();
+
+  m_SceneVertexShader.Destroy();
+  m_SceneFragmentShader.Destroy();
+
+  // The descriptor set layout is no longer referenced.
+  m_SceneDescriptorSetLayout.Destroy();
 
   // Shut down the Vulkan backend while the ImGui context
   // is still alive.
@@ -294,6 +316,11 @@ bool EditorRenderer::BeginFrame(Window &window) {
   }
 
   if (!m_Initialized) {
+    return false;
+  }
+
+  // Resize the Scene View before ImGui uses its texture descriptor.
+  if (!ResizeSceneRenderTarget()) {
     return false;
   }
 
@@ -479,7 +506,8 @@ void EditorRenderer::DrawFrame(ImDrawData *drawData) {
   // Begin the scene rendering pass.
   vkCmdBeginRendering(commandBuffer, &sceneRenderingInfo);
 
-  // Scene geometry will be rendered here in the next stage.
+  // Render all visible scene meshes.
+  DrawSceneGeometry(commandBuffer);
 
   vkCmdEndRendering(commandBuffer);
 
@@ -800,6 +828,13 @@ bool EditorRenderer::CreateSceneRenderTarget(uint32_t width, uint32_t height) {
 
   m_SceneExtent = {width, height};
 
+  // Newly created images start in the undefined layout.
+  m_SceneColorLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+  m_SceneDepthLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+
+  // The device is idle before a resize, so no submission owns this image.
+  m_SceneImageInFlight = VK_NULL_HANDLE;
+
   // Create the color attachment.
   // The scene renderer writes to this image, and ImGui samples it later.
   const bool colorImageCreated = m_SceneColorImage.Create(
@@ -856,9 +891,6 @@ void EditorRenderer::DestroySceneRenderTarget() {
   m_SceneColorImage.Destroy();
   m_SceneDepthImage.Destroy();
 
-  // Restore the default scene viewport dimensions.
-  m_SceneExtent = {1280, 720};
-
   m_SceneImageInFlight = VK_NULL_HANDLE;
   m_SceneColorLayout = VK_IMAGE_LAYOUT_UNDEFINED;
   m_SceneDepthLayout = VK_IMAGE_LAYOUT_UNDEFINED;
@@ -867,9 +899,19 @@ void EditorRenderer::DestroySceneRenderTarget() {
 }
 
 void EditorRenderer::UpdateMeshCache() {
-  if (m_Scene == nullptr) {
+  if (m_Scene == nullptr || m_Camera == nullptr) {
     return;
   }
+
+  // Update the camera aspect ratio to match the Scene View.
+  if (m_SceneExtent.height > 0) {
+    m_Camera->aspectRatio = static_cast<float>(m_SceneExtent.width) /
+                            static_cast<float>(m_SceneExtent.height);
+  }
+
+  // Calculate the view-projection matrix once per frame.
+  const glm::mat4 viewProjection =
+      m_Camera->GetProjectionMatrix() * m_Camera->GetViewMatrix();
 
   // Visit every entity in the active scene.
   for (const Entity &entity : m_Scene->GetEntities()) {
@@ -877,38 +919,216 @@ void EditorRenderer::UpdateMeshCache() {
       continue;
     }
 
-    // Only entities with both components can provide a mesh.
     if (!entity.HasComponent<IDComponent>() ||
-        !entity.HasComponent<MeshComponent>()) {
+        !entity.HasComponent<MeshComponent>() ||
+        !entity.HasComponent<TransformComponent>()) {
       continue;
     }
 
-    const auto &id = entity.GetComponent<IDComponent>();
+    const uint64_t id = entity.GetComponent<IDComponent>().id;
     const auto &meshComponent = entity.GetComponent<MeshComponent>();
 
     if (!meshComponent.mesh || !meshComponent.mesh->IsValid()) {
       continue;
     }
 
-    // Skip meshes that already have been uploaded.
-    if (m_MeshCache.contains(id.id)) {
-      continue;
+    // --------------------------------------------------------
+    // GPU MESH
+    // --------------------------------------------------------
+
+    if (!m_MeshCache.contains(id)) {
+      auto [meshIt, inserted] = m_MeshCache.try_emplace(id);
+
+      if (inserted &&
+          !meshIt->second.Create(m_PhysicalDevice.GetHandle(),
+                                 m_Device.GetHandle(), *meshComponent.mesh)) {
+        std::cerr << "[EditorRenderer] Failed to upload mesh for entity " << id
+                  << '\n';
+
+        m_MeshCache.erase(meshIt);
+        continue;
+      }
     }
 
-    // Create a GPU mesh and update it's vertex and index data.
-    auto [it, inserted] = m_MeshCache.try_emplace(id.id);
+    // --------------------------------------------------------
+    // UNIFORM BUFFER
+    // --------------------------------------------------------
 
-    if (!inserted) {
-      continue;
+    auto [bufferIt, bufferInserted] = m_UniformBufferCache.try_emplace(id);
+
+    if (bufferInserted) {
+      if (!bufferIt->second.Create(m_PhysicalDevice.GetHandle(),
+                                   m_Device.GetHandle(), sizeof(CameraData),
+                                   VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+                                   VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                                       VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) {
+        std::cerr << "[EditorRenderer] Failed to create uniform buffer for "
+                  << "entity " << id << '\n';
+
+        m_UniformBufferCache.erase(bufferIt);
+        continue;
+      }
     }
 
-    if (!it->second.Create(m_PhysicalDevice.GetHandle(), m_Device.GetHandle(),
-                           *meshComponent.mesh)) {
-      std::cerr << "[EditorRenderer] Failed to upload mesh for entity ID: "
-                << id.id << '\n';
-      m_MeshCache.erase(it);
+    // --------------------------------------------------------
+    // DESCRIPTOR SET
+    // --------------------------------------------------------
+
+    auto [descriptorIt, descriptorInserted] =
+        m_DescriptorSetCache.try_emplace(id);
+
+    if (descriptorInserted) {
+      if (!m_SceneDescriptorPool.Allocate(
+              m_SceneDescriptorSetLayout.GetHandle(), descriptorIt->second)) {
+        std::cerr << "[EditorRenderer] Failed to allocate descriptor set "
+                  << "for entity " << id << '\n';
+
+        m_DescriptorSetCache.erase(descriptorIt);
+        continue;
+      }
+
+      // Describe the uniform buffer associated with this entity.
+      VkDescriptorBufferInfo bufferInfo{};
+
+      bufferInfo.buffer = bufferIt->second.GetHandle();
+      bufferInfo.offset = 0;
+      bufferInfo.range = sizeof(CameraData);
+
+      // Connect the uniform buffer to binding 0 of the descriptor set.
+      VkWriteDescriptorSet descriptorWrite{};
+
+      descriptorWrite.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+
+      descriptorWrite.dstSet = descriptorIt->second;
+      descriptorWrite.dstBinding = 0;
+      descriptorWrite.dstArrayElement = 0;
+      descriptorWrite.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+      descriptorWrite.descriptorCount = 1;
+      descriptorWrite.pBufferInfo = &bufferInfo;
+
+      vkUpdateDescriptorSets(m_Device.GetHandle(), 1, &descriptorWrite, 0,
+                             nullptr);
+    }
+
+    // --------------------------------------------------------
+    // UPDATE CAMERA AND MODEL MATRICES
+    // --------------------------------------------------------
+
+    CameraData cameraData{};
+
+    cameraData.viewProjection = viewProjection;
+
+    cameraData.model =
+        entity.GetComponent<TransformComponent>().transform.GetModelMatrix();
+
+    if (!bufferIt->second.CopyData(&cameraData, sizeof(CameraData))) {
+      std::cerr << "[EditorRenderer] Failed to update uniform buffer for "
+                << "entity " << id << '\n';
     }
   }
+}
+
+void EditorRenderer::DrawSceneGeometry(VkCommandBuffer commandBuffer) {
+
+  if (m_Scene == nullptr || m_Camera == nullptr) {
+    return;
+  }
+
+  // Bind the graphics pipeline used by all primitive meshes.
+  vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                    m_ScenePipeline.GetHandle());
+
+  // Configure the viewport to cover the Scene View render target.
+  VkViewport viewport{};
+
+  viewport.x = 0.0f;
+  viewport.y = 0.0f;
+  viewport.width = static_cast<float>(m_SceneExtent.width);
+  viewport.height = static_cast<float>(m_SceneExtent.height);
+  viewport.minDepth = 0.0f;
+  viewport.maxDepth = 1.0f;
+
+  vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
+
+  // Restrict rendering to the Scene View dimensions.
+  VkRect2D scissor{};
+
+  scissor.offset = {0, 0};
+  scissor.extent = m_SceneExtent;
+
+  vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
+
+  // Visit all entities and issue indexed draw calls.
+  for (const Entity &entity : m_Scene->GetEntities()) {
+    if (!entity.IsValid() || !entity.HasComponent<IDComponent>() ||
+        !entity.HasComponent<MeshComponent>() ||
+        !entity.HasComponent<TransformComponent>()) {
+      continue;
+    }
+
+    const uint64_t id = entity.GetComponent<IDComponent>().id;
+
+    const auto meshIt = m_MeshCache.find(id);
+    const auto descriptorIt = m_DescriptorSetCache.find(id);
+
+    // Skip entities whose GPU resources are unavailable.
+    if (meshIt == m_MeshCache.end() ||
+        descriptorIt == m_DescriptorSetCache.end() ||
+        !meshIt->second.IsValid()) {
+      continue;
+    }
+
+    const VulkanMesh &mesh = meshIt->second;
+
+    // Bind the vertex buffer.
+    const VkBuffer vertexBuffer = mesh.GetVertexBuffer();
+    const VkDeviceSize vertexOffset = 0;
+
+    vkCmdBindVertexBuffers(commandBuffer, 0, 1, &vertexBuffer, &vertexOffset);
+
+    // Bind the index buffer.
+    vkCmdBindIndexBuffer(commandBuffer, mesh.GetIndexBuffer(), 0,
+                         VK_INDEX_TYPE_UINT32);
+
+    // Bind the descriptor set containing this entity's matrices.
+    const VkDescriptorSet descriptorSet = descriptorIt->second;
+
+    vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                            m_ScenePipelineLayout.GetHandle(), 0, 1,
+                            &descriptorSet, 0, nullptr);
+
+    // Draw the indexed mesh.
+    vkCmdDrawIndexed(commandBuffer, mesh.GetIndexCount(), 1, 0, 0, 0);
+  }
+}
+
+bool EditorRenderer::ResizeSceneRenderTarget() {
+  // Do nothing if the requested size is already active.
+  if (m_RequestedSceneExtent.width == m_SceneExtent.width &&
+      m_RequestedSceneExtent.height == m_SceneExtent.height) {
+    return true;
+  }
+
+  // Avoid recreating images while GPU is still using them.
+  if (!m_Device.WaitIdle()) {
+    std::cerr << "[EditorRenderer] Failed waiting for device idle before "
+                 "viewport resize.\n";
+    return false;
+  }
+
+  std::cout << "[EditorRenderer] Resizing Scene View: " << m_SceneExtent.width
+            << "x" << m_SceneExtent.height << "->"
+            << m_RequestedSceneExtent.width << "x"
+            << m_RequestedSceneExtent.height << '\n';
+
+  // Recreate the color and depth images at the requested dimensions.
+  if (!CreateSceneRenderTarget(m_RequestedSceneExtent.width,
+                               m_RequestedSceneExtent.height)) {
+    std::cerr << "[EditorRenderer] Failed to resize Scene view. \n";
+    return false;
+  }
+
+  return true;
 }
 
 } // namespace Aether

@@ -22,8 +22,10 @@
 #include <Aether/Renderer/Vulkan/VulkanSurface.hpp>
 #include <Aether/Renderer/Vulkan/VulkanSwapchain.hpp>
 #include <Aether/Renderer/Vulkan/VulkanSyncObjects.hpp>
+#include <Aether/Scene/Camera.hpp>
 #include <Aether/Scene/Components/IDComponent.hpp>
 #include <Aether/Scene/Components/MeshComponent.hpp>
+#include <Aether/Scene/Components/TransformComponent.hpp>
 #include <Aether/Scene/Scene.hpp>
 
 #include <unordered_map>
@@ -68,6 +70,16 @@ public:
   // Sets the scene whose entities will be rendered.
   void SetScene(Scene *scene) { m_Scene = scene; }
 
+  void SetSceneViewportSize(uint32_t width, uint32_t height) {
+    if (width == 0 || height == 0) {
+      return;
+    }
+
+    m_RequestedSceneExtent = {width, height};
+  }
+
+  void SetCamera(Camera *camera) { m_Camera = camera; }
+
 private:
   // Creates the Vulkan instance, surface, device, and queues.
   bool InitializeVulkan(Window &window);
@@ -84,7 +96,10 @@ private:
   // Creates and destroys the offscreen resources used by Scene View.
   bool CreateSceneRenderTarget(uint32_t width, uint32_t height);
   void DestroySceneRenderTarget();
+
   void UpdateMeshCache();
+  bool ResizeSceneRenderTarget();
+  void DrawSceneGeometry(VkCommandBuffer commandBuffer);
 
 private:
   // ----------------------------------------------------------
@@ -144,12 +159,14 @@ private:
 
   // Dimensions of the offscreen scene render target.
   VkExtent2D m_SceneExtent{1280, 720};
+  VkExtent2D m_RequestedSceneExtent{1280, 720};
 
   // Fence associated with the most recent submission that used
   // the shared scene render target.
   VkFence m_SceneImageInFlight = VK_NULL_HANDLE;
   // Scene currently being rendered.
   Scene *m_Scene = nullptr;
+  Camera *m_Camera = nullptr;
 
   // ----------------------------------------------------------
   // RENDERER STATE

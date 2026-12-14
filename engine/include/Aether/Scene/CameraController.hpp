@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <Aether/Platform/Window.hpp>
@@ -8,11 +7,12 @@ namespace Aether {
 
 class CameraController {
 public:
-  // Processes camera movement and rotation using window input.
-  void Update(Camera &camera, Window &window, float deltaTime);
+  // Processes camera input only when the Scene View is active.
+  void Update(Camera &camera, Window &window, float deltaTime,
+              bool viewportHovered = true);
 
 private:
-  // Tracks whether mouse-look was active during the previous frame.
+  // Tracks whether right mouse button camera-look mode is active.
   bool m_MouseLookActive = false;
 };
 

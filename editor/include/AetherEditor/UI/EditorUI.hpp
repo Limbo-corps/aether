@@ -27,6 +27,7 @@ public:
   }
 
   void SetScene(Scene *scene) { m_Context.scene = scene; }
+  EditorContext &GetContext() { return m_Context; }
 
   // Begin a new ImGui frame.
   void BeginFrame();

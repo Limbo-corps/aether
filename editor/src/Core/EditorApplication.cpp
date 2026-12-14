@@ -45,10 +45,14 @@ bool EditorApplication::Initialize() {
     return false;
   }
 
+  Time::Initialize();
+
   // Give the editor UI access to the application-owned scene.
   m_EditorUI.SetScene(&m_Scene);
 
   m_EditorRenderer.SetScene(&m_Scene);
+
+  m_EditorRenderer.SetCamera(&m_EditorUI.GetContext().editorCamera);
 
   // Initialize the editor UI.
   if (!m_EditorUI.Initialize(*m_Window)) {
@@ -86,6 +90,19 @@ void EditorApplication::Update() {
   // Process window events.
   m_Window->PollEvents();
 
+  // Use the Scene View dimensions recorded during the previous UI frame.
+  // Ignore zero-sized dimensions when the panel is minimized or collapsed.
+  const glm::vec2 viewportSize = m_EditorUI.GetContext().sceneViewportSize;
+
+  if (viewportSize.x > 0.0f && viewportSize.y > 0.0f) {
+    m_EditorRenderer.SetSceneViewportSize(
+        static_cast<uint32_t>(viewportSize.x),
+        static_cast<uint32_t>(viewportSize.y));
+  }
+
+  // Calculate the time elapsed since the previous frame.
+  const float deltaTime = Time::Update();
+
   if (m_Window->ShouldClose()) {
     m_Running = false;
     return;
@@ -99,11 +116,20 @@ void EditorApplication::Update() {
   // Start a new ImGui frame.
   m_EditorUI.BeginFrame();
 
-  // Set the Scene.
+  // Set the Scene View texture.
   m_EditorUI.SetSceneTexture(m_EditorRenderer.GetSceneTexture());
 
-  // Build the editor interface and generate ImGui draw data.
+  // Build the editor interface.
   m_EditorUI.BuildInterface();
+
+  // --------------------------------------------------------
+  // EDITOR CAMERA CONTROLS
+  // --------------------------------------------------------
+
+  EditorContext &context = m_EditorUI.GetContext();
+
+  m_CameraController.Update(context.editorCamera, *m_Window, deltaTime,
+                            context.sceneViewportHovered);
 
   // Submit the generated draw data to Vulkan.
   m_EditorRenderer.DrawFrame(ImGui::GetDrawData());
