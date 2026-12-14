@@ -2,9 +2,9 @@
 
 #include <Aether/Platform/Window.hpp>
 #include <Aether/Scene/Scene.hpp>
-
 #include <AetherEditor/UI/EditorContext.hpp>
 #include <AetherEditor/UI/EditorPanelManager.hpp>
+#include <IconsFontAwesome6.h>
 
 namespace Aether {
 

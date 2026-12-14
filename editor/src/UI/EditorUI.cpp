@@ -5,6 +5,7 @@
 #include <AetherEditor/UI/Panels/HierarchyPanel.hpp>
 #include <AetherEditor/UI/Panels/InspectorPanel.hpp>
 #include <AetherEditor/UI/Panels/ScenePanel.hpp>
+#include <IconsFontAwesome6.h>
 
 // Dear ImGui core and internal docking APIs.
 #include <imgui.h>
@@ -90,6 +91,47 @@ bool EditorUI::Initialize(Window &window) {
   ImGui::CreateContext();
 
   ImGuiIO &io = ImGui::GetIO();
+
+  // ------------------------------------------------------------
+  // FONT CONFIGURATION
+  // ------------------------------------------------------------
+
+  // Load the base font from an actual TTF file.
+  // Avoid AddFontDefault() and its font-selection heuristic.
+  const std::string baseFontPath =
+      std::string(AETHER_EDITOR_FONT_DIR) + "/AetherSans.ttf";
+
+  ImFont *baseFont = io.Fonts->AddFontFromFileTTF(baseFontPath.c_str(), 16.0f);
+
+  if (baseFont == nullptr) {
+    std::cerr << "[EditorUI] Failed to load base font: " << baseFontPath
+              << '\n';
+
+    ImGui::DestroyContext();
+    return false;
+  }
+
+  // Merge Font Awesome Solid glyphs into the base font.
+  ImFontConfig iconConfig{};
+  iconConfig.MergeMode = true;
+  iconConfig.PixelSnapH = true;
+
+  static const ImWchar iconRanges[] = {ICON_MIN_FA, ICON_MAX_FA, 0};
+
+  const std::string iconFontPath =
+      std::string(AETHER_EDITOR_FONT_DIR) + "/fa-solid-900.ttf";
+
+  if (io.Fonts->AddFontFromFileTTF(iconFontPath.c_str(), 16.0f, &iconConfig,
+                                   iconRanges) == nullptr) {
+
+    std::cerr << "[EditorUI] Failed to load Font Awesome: " << iconFontPath
+              << '\n';
+
+    ImGui::DestroyContext();
+    return false;
+  }
+
+  std::cout << "[EditorUI] Base font and Font Awesome loaded.\n";
 
   // Enable docking so editor panels can be rearranged and combined
   // inside the main application window.
