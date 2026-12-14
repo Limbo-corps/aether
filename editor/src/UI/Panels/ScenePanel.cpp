@@ -104,19 +104,31 @@ void ScenePanel::OnImGuiRender(EditorContext &context) {
   if (ImGuizmo::Manipulate(glm::value_ptr(view), glm::value_ptr(projection),
                            gizmoOperation, gizmoMode, glm::value_ptr(model))) {
 
-    float translation[3];
-    float rotationDegrees[3];
-    float scale[3];
+    if (operation == 0) {
+      // Translation: update position only.
+      transform.position = glm::vec3(model[3]);
+    } else if (operation == 1) {
+      // Rotation: update rotation only.
+      float translation[3];
+      float rotationDegrees[3];
+      float scale[3];
 
-    ImGuizmo::DecomposeMatrixToComponents(glm::value_ptr(model), translation,
-                                          rotationDegrees, scale);
+      ImGuizmo::DecomposeMatrixToComponents(glm::value_ptr(model), translation,
+                                            rotationDegrees, scale);
 
-    transform.position = {translation[0], translation[1], translation[2]};
+      transform.rotation = glm::radians(glm::vec3(
+          rotationDegrees[0], rotationDegrees[1], rotationDegrees[2]));
+    } else if (operation == 2) {
+      // Scaling: update scale only.
+      float translation[3];
+      float rotationDegrees[3];
+      float scale[3];
 
-    transform.rotation = glm::radians(
-        glm::vec3(rotationDegrees[0], rotationDegrees[1], rotationDegrees[2]));
+      ImGuizmo::DecomposeMatrixToComponents(glm::value_ptr(model), translation,
+                                            rotationDegrees, scale);
 
-    transform.scale = {scale[0], scale[1], scale[2]};
+      transform.scale = glm::vec3(scale[0], scale[1], scale[2]);
+    }
   }
 }
 
