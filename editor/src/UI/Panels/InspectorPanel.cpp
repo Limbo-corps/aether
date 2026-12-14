@@ -6,6 +6,8 @@
 #include <Aether/Scene/Components/TransformComponent.hpp>
 
 #include <IconsFontAwesome6.h>
+#include <ImGuizmo.h>
+#include <glm/gtc/type_ptr.hpp>
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>
 

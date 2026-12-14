@@ -1,3 +1,4 @@
+#define GLM_ENABLE_EXPERIMENTAL
 #include <Aether/Scene/Components/TransformComponent.hpp>
 #include <AetherEditor/UI/Panels/ScenePanel.hpp>
 #include <imgui_internal.h>
@@ -7,6 +8,7 @@
 #include <ImGuizmo.h>
 
 #include <glm/gtc/type_ptr.hpp>
+#include <glm/gtx/euler_angles.hpp>
 
 namespace Aether {
 
@@ -108,16 +110,24 @@ void ScenePanel::OnImGuiRender(EditorContext &context) {
       // Translation: update position only.
       transform.position = glm::vec3(model[3]);
     } else if (operation == 1) {
-      // Rotation: update rotation only.
-      float translation[3];
-      float rotationDegrees[3];
-      float scale[3];
+      // Extract rotation without allowing scale to affect the result.
+      glm::mat4 rotationMatrix = model;
 
-      ImGuizmo::DecomposeMatrixToComponents(glm::value_ptr(model), translation,
-                                            rotationDegrees, scale);
+      for (int i = 0; i < 3; ++i) {
+        glm::vec3 axis = glm::vec3(rotationMatrix[i]);
+        const float axisLength = glm::length(axis);
 
-      transform.rotation = glm::radians(glm::vec3(
-          rotationDegrees[0], rotationDegrees[1], rotationDegrees[2]));
+        if (axisLength > 0.000001f) {
+          axis /= axisLength;
+          rotationMatrix[i] = glm::vec4(axis, 0.0f);
+        }
+      }
+
+      // Extract Euler angles using Aether's XYZ rotation convention.
+      float x, y, z;
+      glm::extractEulerAngleXYZ(rotationMatrix, x, y, z);
+
+      transform.rotation = glm::vec3(x, y, z);
     } else if (operation == 2) {
       // Scaling: update scale only.
       float translation[3];
