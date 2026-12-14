@@ -36,6 +36,7 @@
 
 #include <cstdint>
 #include <vector>
+#include <vulkan/vulkan_core.h>
 
 struct ImDrawData;
 
@@ -100,6 +101,7 @@ private:
   void UpdateMeshCache();
   bool ResizeSceneRenderTarget();
   void DrawSceneGeometry(VkCommandBuffer commandBuffer);
+  void DrawSceneGrid(VkCommandBuffer commandBuffer);
 
 private:
   // ----------------------------------------------------------
@@ -187,6 +189,22 @@ private:
 
   VulkanDescriptorSetLayout m_SceneDescriptorSetLayout;
   VulkanDescriptorPool m_SceneDescriptorPool;
+
+  // ----------------------------------------------------------
+  // SCENE GRID
+  // ----------------------------------------------------------
+
+  VulkanShader m_GridVertexShader;
+  VulkanShader m_GridFragmentShader;
+
+  VulkanPipelineLayout m_GridPipelineLayout;
+  VulkanGraphicsPipeline m_GridPipeline;
+
+  VulkanDescriptorSetLayout m_GridDescriptorSetLayout;
+  VulkanDescriptorPool m_GridDescriptorPool;
+
+  VulkanBuffer m_GridUniformBuffer;
+  VkDescriptorSet m_GridDescriptorSet = VK_NULL_HANDLE;
 };
 
 } // namespace Aether

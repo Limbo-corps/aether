@@ -16,7 +16,13 @@ class Scene;
 // depending on or referencing one another.
 struct EditorContext {
   // Camera used to navigate the scene displayed in the editor.
-  Camera editorCamera;
+  Camera editorCamera = [] {
+    Camera camera;
+    camera.position = {0.0f, 5.0f, 8.0f};
+    camera.yaw = -90.0f;
+    camera.pitch = -32.0f;
+    return camera;
+  }();
 
   Scene *scene = nullptr;
   // Entity currently selected in the Hierarchy or Scene View.

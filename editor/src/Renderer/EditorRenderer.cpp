@@ -8,6 +8,7 @@
 #include <Aether/Scene/Components/TransformComponent.hpp>
 #include <Aether/Scene/Entity.hpp>
 #include <AetherEditor/Renderer/EditorRenderer.hpp>
+#include <glm/gtc/matrix_inverse.hpp>
 
 #include <cstdint>
 #include <imgui.h>
@@ -24,6 +25,12 @@ namespace {
 struct alignas(16) CameraData {
   glm::mat4 viewProjection;
   glm::mat4 model;
+};
+
+struct alignas(16) GridCameraData {
+  glm::mat4 inverseViewProjection;
+  glm::mat4 viewProjection;
+  glm::vec4 cameraPosition;
 };
 } // namespace
 
@@ -98,6 +105,103 @@ bool EditorRenderer::Initialize(Window &window) {
     return false;
   }
 
+  // --------------------------------------------------------
+  // SCENE GRID
+  // --------------------------------------------------------
+
+  // The grid camera data is accessed by the fragment shader.
+  VkDescriptorSetLayoutBinding gridCameraBinding{};
+
+  gridCameraBinding.binding = 0;
+  gridCameraBinding.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+  gridCameraBinding.descriptorCount = 1;
+  gridCameraBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+  gridCameraBinding.pImmutableSamplers = nullptr;
+
+  if (!m_GridDescriptorSetLayout.Create(m_Device.GetHandle(),
+                                        {gridCameraBinding})) {
+    std::cerr
+        << "[EditorRenderer] Failed to create grid descriptor set layout.\n";
+    return false;
+  }
+
+  if (!m_GridDescriptorPool.Create(m_Device.GetHandle(), 1, 1)) {
+    std::cerr << "[EditorRenderer] Failed to create grid descriptor pool.\n";
+    return false;
+  }
+
+  if (!m_GridPipelineLayout.Create(m_Device.GetHandle(),
+                                   {m_GridDescriptorSetLayout.GetHandle()})) {
+    std::cerr << "[EditorRenderer] Failed to create grid pipeline layout.\n";
+    return false;
+  }
+
+  if (!m_GridVertexShader.Load(m_Device.GetHandle(),
+                               "assets/shaders/grid.vert.spv")) {
+    std::cerr << "[EditorRenderer] Failed to load grid vertex shader.\n";
+    return false;
+  }
+
+  if (!m_GridFragmentShader.Load(m_Device.GetHandle(),
+                                 "assets/shaders/grid.frag.spv")) {
+    std::cerr << "[EditorRenderer] Failed to load grid fragment shader.\n";
+    return false;
+  }
+
+  VulkanGraphicsPipeline::Options gridOptions{};
+
+  gridOptions.useVertexInput = false;
+  gridOptions.depthTestEnable = true;
+  gridOptions.depthWriteEnable = false;
+  gridOptions.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
+  gridOptions.blendEnable = true;
+
+  if (!m_GridPipeline.Create(
+          m_Device.GetHandle(), m_GridPipelineLayout.GetHandle(),
+          m_GridVertexShader.GetHandle(), m_GridFragmentShader.GetHandle(),
+          VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_D32_SFLOAT, gridOptions)) {
+    std::cerr << "[EditorRenderer] Failed to create grid graphics pipeline.\n";
+    return false;
+  }
+
+  // Create the uniform buffer containing the grid camera matrices.
+  if (!m_GridUniformBuffer.Create(m_PhysicalDevice.GetHandle(),
+                                  m_Device.GetHandle(), sizeof(GridCameraData),
+                                  VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+                                  VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                                      VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) {
+    std::cerr << "[EditorRenderer] Failed to create grid uniform buffer.\n";
+    return false;
+  }
+
+  // Allocate the grid descriptor set.
+  if (!m_GridDescriptorPool.Allocate(m_GridDescriptorSetLayout.GetHandle(),
+                                     m_GridDescriptorSet)) {
+    std::cerr << "[EditorRenderer] Failed to allocate grid descriptor set.\n";
+    return false;
+  }
+
+  // Describe the grid uniform buffer.
+  VkDescriptorBufferInfo gridBufferInfo{};
+
+  gridBufferInfo.buffer = m_GridUniformBuffer.GetHandle();
+  gridBufferInfo.offset = 0;
+  gridBufferInfo.range = sizeof(GridCameraData);
+
+  // Connect the uniform buffer to binding 0.
+  VkWriteDescriptorSet gridDescriptorWrite{};
+
+  gridDescriptorWrite.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+  gridDescriptorWrite.dstSet = m_GridDescriptorSet;
+  gridDescriptorWrite.dstBinding = 0;
+  gridDescriptorWrite.dstArrayElement = 0;
+  gridDescriptorWrite.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+  gridDescriptorWrite.descriptorCount = 1;
+  gridDescriptorWrite.pBufferInfo = &gridBufferInfo;
+
+  vkUpdateDescriptorSets(m_Device.GetHandle(), 1, &gridDescriptorWrite, 0,
+                         nullptr);
+
   // Step 2: Retrieve the drawable dimensions in physical pixels.
   int width = 0;
   int height = 0;
@@ -143,6 +247,26 @@ void EditorRenderer::Shutdown() {
   // Remove the scene texture descriptor while ImGui's Vulkan
   // backend is still initialized.
   DestroySceneRenderTarget();
+
+  // --------------------------------------------------------
+  // SCENE GRID CLEANUP
+  // --------------------------------------------------------
+
+  // Destroy the grid descriptor pool before its referenced buffer.
+  m_GridDescriptorPool.Destroy();
+  m_GridUniformBuffer.Destroy();
+
+  // Destroy the pipeline before its layout and shaders.
+  m_GridPipeline.Destroy();
+  m_GridPipelineLayout.Destroy();
+
+  m_GridVertexShader.Destroy();
+  m_GridFragmentShader.Destroy();
+
+  // Destroy the descriptor set layout after its pool.
+  m_GridDescriptorSetLayout.Destroy();
+
+  m_GridDescriptorSet = VK_NULL_HANDLE;
 
   // Destroy descriptor sets and their pool.
   m_SceneDescriptorPool.Destroy();
@@ -508,6 +632,9 @@ void EditorRenderer::DrawFrame(ImDrawData *drawData) {
 
   // Render all visible scene meshes.
   DrawSceneGeometry(commandBuffer);
+
+  // Render the editor-only procedural grid over the scene.
+  DrawSceneGrid(commandBuffer);
 
   vkCmdEndRendering(commandBuffer);
 
@@ -913,6 +1040,17 @@ void EditorRenderer::UpdateMeshCache() {
   const glm::mat4 viewProjection =
       m_Camera->GetProjectionMatrix() * m_Camera->GetViewMatrix();
 
+  // Update the grid camera uniform buffer.
+  GridCameraData gridCameraData{};
+
+  gridCameraData.viewProjection = viewProjection;
+  gridCameraData.inverseViewProjection = glm::inverse(viewProjection);
+  gridCameraData.cameraPosition = glm::vec4(m_Camera->position, 1.0f);
+
+  if (!m_GridUniformBuffer.CopyData(&gridCameraData, sizeof(GridCameraData))) {
+    std::cerr << "[EditorRenderer] Failed to update grid uniform buffer.\n";
+  }
+
   // Visit every entity in the active scene.
   for (const Entity &entity : m_Scene->GetEntities()) {
     if (!entity.IsValid()) {
@@ -1129,6 +1267,62 @@ bool EditorRenderer::ResizeSceneRenderTarget() {
   }
 
   return true;
+}
+
+void EditorRenderer::DrawSceneGrid(VkCommandBuffer commandBuffer) {
+  if (m_Camera == nullptr) {
+    std::cerr << "[EditorRenderer] Cannot draw scene grid: camera is null.\n";
+    return;
+  }
+
+  if (m_GridDescriptorSet == VK_NULL_HANDLE) {
+    std::cerr
+        << "[EditorRenderer] Cannot draw scene grid: descriptor set is null.\n";
+    return;
+  }
+
+  if (m_GridPipeline.GetHandle() == VK_NULL_HANDLE) {
+    std::cerr << "[EditorRenderer] Cannot draw scene grid: pipeline is null.\n";
+    return;
+  }
+
+  if (m_SceneExtent.width == 0 || m_SceneExtent.height == 0) {
+    std::cerr
+        << "[EditorRenderer] Cannot draw scene grid: invalid scene extent.\n";
+    return;
+  }
+
+  // Bind the grid graphics pipeline.
+  vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                    m_GridPipeline.GetHandle());
+
+  // Configure the viewport
+  VkViewport viewport{};
+
+  viewport.x = 0.0f;
+  viewport.y = 0.0f;
+  viewport.width = static_cast<float>(m_SceneExtent.width);
+  viewport.height = static_cast<float>(m_SceneExtent.height);
+  viewport.minDepth = 0.0f;
+  viewport.maxDepth = 1.0f;
+
+  vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
+
+  // Configure the scissor.
+  VkRect2D scissor{};
+
+  scissor.offset = {0, 0};
+  scissor.extent = m_SceneExtent;
+
+  vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
+
+  // Bind the grid camera descriptor set.
+  vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                          m_GridPipelineLayout.GetHandle(), 0, 1,
+                          &m_GridDescriptorSet, 0, nullptr);
+
+  // Draw the fullscreen triangle.
+  vkCmdDraw(commandBuffer, 3, 1, 0, 0);
 }
 
 } // namespace Aether
