@@ -11,19 +11,19 @@ layout(location = 0) out vec3 fragColor;
 // Uniform buffer supplied through descriptor set 0, binding 0.
 layout(set = 0, binding = 0, std140) uniform UniformBufferObject
 {
-  mat4 model;
-  mat4 view;
-  mat4 projection;
+    mat4 model;
+    mat4 view;
+    mat4 projection;
 } ubo;
 
 void main()
 {
-  // Transform the vertex from local space to clip space.
-  gl_Position =
-    ubo.projection *
-      ubo.view *
-      ubo.model *
-      vec4(inPosition, 1.0);
+    // Transform the vertex from local space to clip space.
+    gl_Position =
+        ubo.projection *
+            ubo.view *
+            ubo.model *
+            vec4(inPosition, 1.0);
 
-  fragColor = inColor;
+    fragColor = inColor;
 }

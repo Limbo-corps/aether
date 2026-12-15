@@ -5,6 +5,7 @@
 #include <glm/ext/matrix_float4x4.hpp>
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/ext/vector_float3.hpp>
+#include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
 
 namespace Aether {
@@ -122,5 +123,22 @@ public:
       break;
     }
   }
+
+  // Moves the camera parallel to the view plane.
+  // Positive X pans right; positive Y pans upwards.
+  void ProcessPan(float xOffset, float yOffset) {
+    const float distance = movementSpeed * 0.0025f;
+
+    const glm::vec3 right = GetRightDirection();
+    const glm::vec3 cameraUp =
+        glm::normalize(glm::cross(right, GetForwardDirection()));
+
+    position -= right * (xOffset * distance);
+    position += cameraUp * (yOffset * distance);
+  }
+
+  // Moves the camera forward or backward along its view direction.
+  // Positive amount zooms in; negative amount zooms out.
+  void ProcessZoom(float amount) { position += GetForwardDirection() * amount; }
 };
 } // namespace Aether

@@ -1,0 +1,13 @@
+[submodule "editor/third_party/imgui"]
+	path = editor/third_party/imgui
+	url = https://github.com/ocornut/imgui.git
+	branch = docking
+[submodule "engine/third_party/entt"]
+	path = engine/third_party/entt
+	url = https://github.com/skypjack/entt.git
+[submodule "editor/third_party/IconFontCppHeaders"]
+	path = editor/third_party/IconFontCppHeaders
+	url = https://github.com/juliettef/IconFontCppHeaders.git
+[submodule "editor/third_party/ImGuizmo"]
+	path = editor/third_party/ImGuizmo
+	url = https://github.com/CedricGuillemet/ImGuizmo.git

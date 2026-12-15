@@ -45,7 +45,8 @@ Window::Window(const std::string &title, int width, int height) {
   // as a rendering surface for Vulkan.
   //
   // We do not create an OpenGL context because Aether uses Vulkan.
-  m_Window = SDL_CreateWindow(title.c_str(), width, height, SDL_WINDOW_VULKAN);
+  m_Window = SDL_CreateWindow(title.c_str(), width, height,
+                              SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE);
 
   // Check whether SDL successfully created the window.
   if (!m_Window) {
@@ -136,10 +137,25 @@ void Window::PollEvents() {
   // We keep polling until SDL's event queue is empty.
   while (SDL_PollEvent(&event)) {
 
+    // Forward the event to an optional external listener.
+    //
+    // For example, the editor will use this callback to send
+    // SDL events to Dear ImGui's SDL3 backend.
+    if (m_EventCallback) {
+      m_EventCallback(event);
+    }
+
+    // Window still handles its own events independently.
     switch (event.type) {
     case SDL_EVENT_QUIT:
       // The operating system or user requested application shutdown.
       m_ShouldClose = true;
+      break;
+    case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+      // Check whether the close request belongs to this window.
+      if (event.window.windowID == SDL_GetWindowID(m_Window)) {
+        m_ShouldClose = true;
+      }
       break;
 
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: {
@@ -152,6 +168,20 @@ void Window::PollEvents() {
                 << height << '\n';
 
       m_FramebufferResized = true;
+      break;
+    }
+    case SDL_EVENT_MOUSE_WHEEL: {
+      // Only process wheel events belonging to this window.
+      if (event.wheel.windowID == SDL_GetWindowID(m_Window)) {
+        float direction = 1.0f;
+
+        // Account for inverted scrolling devices.
+        if (event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) {
+          direction = -1.0f;
+        }
+
+        m_MouseWheelDelta += event.wheel.y * direction;
+      }
       break;
     }
     default:
@@ -197,6 +227,14 @@ void Window::GetRelativeMouseMotion(float &x, float &y) const {
   SDL_GetRelativeMouseState(&x, &y);
 }
 
+float Window::ConsumeMouseWheelDelta() {
+  // Return accumulated scroll movement and reset it.
+  const float delta = m_MouseWheelDelta;
+  m_MouseWheelDelta = 0.0f;
+
+  return delta;
+}
+
 bool Window::ConsumeFramebufferResized() {
   // Return the current resize state, then reset it.
   //
@@ -222,6 +260,13 @@ bool Window::ShouldClose() const {
   // The application main loop uses this method to determine
   // when it should terminate.
   return m_ShouldClose || m_Window == nullptr;
+}
+
+void Window::SetEventCallback(std::function<void(const SDL_Event &)> callback) {
+  // Store the callback provided by the application
+  //
+  // If the callback is empty, event forwarding is disabled.
+  m_EventCallback = callback;
 }
 
 } // namespace Aether

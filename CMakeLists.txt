@@ -7,22 +7,30 @@ project(Aether
     LANGUAGES CXX
 )
 
-# C++ standard
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Build options
 option(AETHER_BUILD_SANDBOX "Build the sandbox application" ON)
+option(AETHER_BUILD_EDITOR "Build the Aether Editor" ON)
 option(AETHER_ENABLE_VALIDATION "Enable Vulkan validation layers" ON)
 
-# Project-wide settings
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# Engine
+find_package(Vulkan REQUIRED)
+find_package(SDL3 CONFIG REQUIRED)
+find_package(glm CONFIG REQUIRED)
+
+# EnTT provides the entity-component system used by Aether's scene architecture.
+# It is included as a Git submodule so the dependency version is reproducible.
+add_subdirectory(engine/third_party/entt EXCLUDE_FROM_ALL)
+
 add_subdirectory(engine)
 
-# Sandbox application
 if(AETHER_BUILD_SANDBOX)
     add_subdirectory(sandbox)
+endif()
+
+if(AETHER_BUILD_EDITOR)
+    add_subdirectory(editor)
 endif()
