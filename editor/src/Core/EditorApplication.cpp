@@ -133,6 +133,8 @@ void EditorApplication::Update() {
   m_CameraController.Update(context.editorCamera, *m_Window, deltaTime,
                             context.sceneViewportHovered, gizmoActive);
 
+  context.cameraFreeRoamActive = m_CameraController.IsMouseLookActive();
+
   // Submit the generated draw data to Vulkan.
   m_EditorRenderer.DrawFrame(ImGui::GetDrawData());
 }

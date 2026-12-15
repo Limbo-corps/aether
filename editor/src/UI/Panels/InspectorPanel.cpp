@@ -94,6 +94,10 @@ void InspectorPanel::OnImGuiRender(EditorContext &context) {
       // Engine stores radians; Inspector displays degrees.
       glm::vec3 rotationDegrees = glm::degrees(transform.rotation);
 
+      rotationDegrees.x = glm::mod(rotationDegrees.x + 180.0f, 360.0f) - 180.0f;
+      rotationDegrees.y = glm::mod(rotationDegrees.y + 180.0f, 360.0f) - 180.0f;
+      rotationDegrees.z = glm::mod(rotationDegrees.z + 180.0f, 360.0f) - 180.0f;
+
       ImGui::SetNextItemWidth(-1.0f);
 
       if (ImGui::DragFloat3("##Rotation", &rotationDegrees.x, 1.0f, 0.0f, 0.0f,

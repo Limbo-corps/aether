@@ -84,6 +84,10 @@ public:
   // Values are relative offsets, not absolute screen coordinates.
   void GetRelativeMouseMotion(float &x, float &y) const;
 
+  // Returns the accumulated mouse-wheel movement and resets it.
+  // Positive values indicate scrolling upward.
+  float ConsumeMouseWheelDelta();
+
   // Returns whether the drawable pixel dimensions have changed.
   //
   // The renderer uses this notification to determine when
@@ -113,6 +117,9 @@ private:
 
   // Tracks whether the drawable pixel dimensions have changed.
   bool m_FramebufferResized = false;
+
+  // Accumulates mouse-wheel movement between frames.
+  float m_MouseWheelDelta = 0.0f;
 
   // Optional event listener.
   // Empty when no external subsystem needs SDL events.

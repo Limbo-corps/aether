@@ -170,6 +170,20 @@ void Window::PollEvents() {
       m_FramebufferResized = true;
       break;
     }
+    case SDL_EVENT_MOUSE_WHEEL: {
+      // Only process wheel events belonging to this window.
+      if (event.wheel.windowID == SDL_GetWindowID(m_Window)) {
+        float direction = 1.0f;
+
+        // Account for inverted scrolling devices.
+        if (event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) {
+          direction = -1.0f;
+        }
+
+        m_MouseWheelDelta += event.wheel.y * direction;
+      }
+      break;
+    }
     default:
       break;
     }
@@ -211,6 +225,14 @@ void Window::GetRelativeMouseMotion(float &x, float &y) const {
   // Retrieve the accumulated mouse movement since the previous call.
   // Unlike SDL_GetMouseState(), this returns movement offsets.
   SDL_GetRelativeMouseState(&x, &y);
+}
+
+float Window::ConsumeMouseWheelDelta() {
+  // Return accumulated scroll movement and reset it.
+  const float delta = m_MouseWheelDelta;
+  m_MouseWheelDelta = 0.0f;
+
+  return delta;
 }
 
 bool Window::ConsumeFramebufferResized() {

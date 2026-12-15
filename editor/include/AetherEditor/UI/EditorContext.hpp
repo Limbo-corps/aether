@@ -40,6 +40,9 @@ struct EditorContext {
   // from input intended for other editor panels.
   bool sceneViewportFocused = false;
   bool sceneViewportHovered = false;
+
+  // True while the editor camera has captured the mouse for navigation.
+  bool cameraFreeRoamActive = false;
 };
 
 } // namespace Aether

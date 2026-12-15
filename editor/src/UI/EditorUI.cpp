@@ -211,6 +211,24 @@ void EditorUI::BeginFrame() {
   // position, display size, and input state.
   ImGui_ImplSDL3_NewFrame();
 
+  // During camera navigation, prevent ImGui from seeing
+  // the mouse cursor or any pressed mouse buttons.
+  //
+  // This prevents accidental interaction with the Hierarchy,
+  // Inspector, toolbar, and other editor panels.
+  if (m_Context.cameraFreeRoamActive) {
+    ImGuiIO &io = ImGui::GetIO();
+
+    // Move the virtual ImGui cursor outside the application.
+    io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+
+    // Release all mouse buttons from ImGui's perspective.
+    // SDL still tracks the real RMB state for CameraController.
+    for (int button = 0; button < ImGuiMouseButton_COUNT; ++button) {
+      io.AddMouseButtonEvent(button, false);
+    }
+  }
+
   // Start a new ImGui frame. All widgets and editor panels
   // must be submitted between NewFrame() and Render().
   ImGui::NewFrame();
